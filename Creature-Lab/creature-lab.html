@@ -1732,7 +1732,33 @@ $('#fFont').onchange=async e=>{
 };
 
 /* ================= export ================= */
-function dl(blob,name){const a=el('a',{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+function dlFile(blob,name){const a=el('a',{href:URL.createObjectURL(blob),download:name});a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+// ---- save to Photos on phones (share sheet) ----
+// iPhone/iPad/Android: the share sheet has "Save Image" / "Save Video", which goes to Photos.
+// Sharing needs a fresh tap and export is async, so show a sheet with a Save button.
+// Usage: shareSave(blob, name, fallbackDownload). Desktop calls fallbackDownload directly.
+const MOBILE_SHARE=(/iPhone|iPad|iPod|Android/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))&&!!navigator.canShare;
+function shareSave(blob,name,fallback){
+  let file=null;try{file=new File([blob],name,{type:blob.type})}catch(e){}
+  if(!MOBILE_SHARE||!file||!navigator.canShare({files:[file]})){fallback(blob,name);return}
+  if(!document.getElementById('shareSheetCSS')){const st=document.createElement('style');st.id='shareSheetCSS';st.textContent=
+    '#shareSheet{position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}'+
+    '#shareSheet .ss-card{background:#fff;border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;max-width:340px;width:100%}'+
+    '#shareSheet img,#shareSheet video{width:100%;max-height:55vh;object-fit:contain;border-radius:6px;background:#eee}'+
+    '#shareSheet button{font:500 15px Inter,system-ui,sans-serif;padding:12px;border-radius:8px;border:1px solid #ddd;background:#fff;color:#111}'+
+    '#shareSheet .ss-go{background:#111;color:#fff;border-color:#111}';document.head.appendChild(st)}
+  const url=URL.createObjectURL(blob),vid=(blob.type||'').startsWith('video');
+  const ov=document.createElement('div');ov.id='shareSheet';
+  ov.innerHTML=`<div class="ss-card">${vid?`<video src="${url}" autoplay loop muted playsinline></video>`:`<img src="${url}">`}<button class="ss-go">${vid?'Save video to Photos':'Save image to Photos'}</button><button class="ss-file">Save to Files</button><button class="ss-x">Cancel</button></div>`;
+  document.body.appendChild(ov);
+  const close=()=>{ov.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)};
+  ov.querySelector('.ss-go').onclick=async()=>{try{await navigator.share({files:[file]});close()}catch(e){if(e.name!=='AbortError'){fallback(blob,name);close()}}};
+  ov.querySelector('.ss-file').onclick=()=>{fallback(blob,name);close()};
+  ov.querySelector('.ss-x').onclick=close;
+  ov.onclick=e=>{if(e.target===ov)close()};
+}
+// ---- end save to Photos ----
+function dl(blob,name){shareSave(blob,name,dlFile)}
 const tick=()=>new Promise(r=>setTimeout(r,0));
 const needsWarm=()=>false;
 async function warm(phEnd,fps,btn,label){
