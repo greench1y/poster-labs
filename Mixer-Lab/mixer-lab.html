@@ -6,7 +6,7 @@
 <title>Mixer Lab</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700;900&family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;700&family=Archivo:wght@400;500;700;900&family=Archivo+Black&family=Anton&family=Unbounded:wght@800&family=Rubik+Mono+One&family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Instrument+Serif&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;700;900&family=Space+Grotesk:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;700&family=IBM+Plex+Mono:wght@400;500;700&family=Archivo:wght@400;500;700;900&family=Archivo+Black&family=Anton&family=Unbounded:wght@800&family=Rubik+Mono+One&family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.min.js"></script>
 <style>
 /* minimal UI: white, hairlines, one neutral sans, grey labels, no ornaments — the poster is the only colour */
@@ -152,8 +152,9 @@ const FORMATS={'3:4':[3,4],'4:5':[4,5],'2:3':[2,3],'A-series 1:√2':[1,Math.SQR
 const READ_FONTS={'Inter':'"Inter"','Helvetica':'"Helvetica Neue",Helvetica,Arial,sans-serif','Space Grotesk':'"Space Grotesk"','IBM Plex Sans':'"IBM Plex Sans"','Archivo':'"Archivo"','IBM Plex Mono':'"IBM Plex Mono"','Instrument Serif':'"Instrument Serif"'};
 /* former broken-layer faces now live in the shared title list */
 Object.assign(READ_FONTS,{'Archivo Black':'"Archivo Black"','Anton':'"Anton"','Unbounded':'"Unbounded"','Rubik Mono One':'"Rubik Mono One"','Bricolage':'"Bricolage Grotesque"'});
-const TEMPLATES={giant:'Giant title',cells:'Letter cells',scatter:'Scattered words',columns:'Columns',bigdate:'Big date',corners:'Corners',stagger:'Staggered list',mirror:'Mirrored',vertical:'Vertical title',repeat:'Header + footer',axis:'Axis',bands:'Bands'};
-const RMOTION={none:'None',reveal:'Line reveal',slide:'Column slide',jump:'Grid jumps',rise:'Row drift',track:'Tracking',marquee:'Marquee title',step:'Step templates',drift:'Grid breathe'};
+const TEMPLATES={giant:'Giant title',cells:'Letter cells',scatter:'Scattered words',columns:'Columns',bigdate:'Big date',corners:'Corners',stagger:'Staggered list',mirror:'Mirrored',vertical:'Vertical title',repeat:'Header + footer',axis:'Axis',bands:'Bands',tracked:'Spaced words',bleed:'Bleed (on its side)',broken:'Broken column',book:'Book cover',lineup:'Line-up',stack:'Stacked + column',spot:'Small center'};
+/* no swaying text (back-and-forth slide, rows bobbing up and down, breathing tracking or grid) and no typing-on (Line reveal): the user finds them irritating. One-way travel and jumps only */
+const RMOTION={none:'None',jump:'Grid jumps',marquee:'Marquee title',step:'Step templates'};
 const BLAYOUT={fill:'Fill page',stack:'Stack',repeat:'Repeat rows',letters:'Letter grid'};
 const BMOTION={none:'None',scroll:'Scroll',hscroll:'Line marquee',lines:'Line shift',pulse:'Pulse',breathe:'Tracking',wobble:'Wobble'};
 const CASES={none:'As typed',upper:'UPPER',lower:'lower'};
@@ -252,7 +253,7 @@ try{const s=JSON.parse(localStorage.getItem(LSKEY)||'null');if(s&&typeof s==='ob
   if(!FIG[P.fig])P.fig=DEF.fig;
   if(!Array.isArray(P.fp)||P.fp.length!==FIG[P.fig].ps.length)P.fp=FIG[P.fig].ps.map(q=>q[4]);
   if(!FORMATS[P.fmt])P.fmt=DEF.fmt;if(!PMODES[P.pc.mode])P.pc.mode='own';P.base=false;P.blend=0;if(!(P.pal>=0&&P.pal<PALETTES.length))P.pal=0;if(P.pc.shape!==2)P.pc.shape=0;if(!PHMIX[P.mix])P.mix='alt';
-  if(!TEMPLATES[P.tpl])P.tpl=DEF.tpl;if(!TMODES[P.tmode])P.tmode=DEF.tmode;if(!READ_FONTS[P.rfont])P.rfont=DEF.rfont;
+  if(!TEMPLATES[P.tpl])P.tpl=DEF.tpl;if(!RMOTION[P.rmo])P.rmo='none';if(!(Math.abs(P.tls)<=1))P.tls=0;if(!['inter','title'].includes(P.bodyF))P.bodyF='inter';if(!TMODES[P.tmode])P.tmode=DEF.tmode;if(!READ_FONTS[P.rfont])P.rfont=DEF.rfont;
   if(typeof P.desc!=='string')P.desc=DEF.desc;if(typeof P.title!=='string')P.title=DEF.title;
   if(!P.custom){const pr=PRESETS[P.preset];if(!pr||pr.title!==P.title||pr.desc!==P.desc){P.custom={title:P.title,desc:P.desc};P.preset=-1}}
   if(typeof P.rax!=='object'||!P.rax)P.rax={};P.rmo='none';
@@ -797,29 +798,37 @@ const HAS_LS='letterSpacing' in ctx;
 /* ================= readable layer ================= */
 function grid(W,H,ph){
   const u=H/1000;let m=P.margin*u,g=P.gutter*u;
-  if(P.rmo==='drift'){const s=Math.sin(TAU*ph*P.rmoSpd);m*=1+P.rmoAmt*.6*s;g*=1+P.rmoAmt*1.2*Math.sin(TAU*ph*P.rmoSpd+1.3)}
   const cols=P.cols,rows=P.rows,cw=(W-2*m-(cols-1)*g)/cols,rh=(H-2*m-(rows-1)*g)/rows;
   return {u,m,g,cols,rows,cw,rh,W,H,x:i=>m+i*(cw+g),y:j=>m+j*(rh+g),span:n=>n*cw+(n-1)*g,right:W-m,bottom:H-m}
 }
-const BODY_FAM='"Inter"';
+let BODY_FAM='"Inter"'; /* small text: Inter, or the title face (set per render from P.bodyF) */
 const DFAM=()=>READ_FONTS[P.rfont]||READ_FONTS.Inter;
 let STEP=0; /* staircase offset per line break, px */
 function fit(text,wt,w,big=true){
   if(!String(text).trim())return Infinity; /* empty line: no size, callers take min() */
   const ls=text.split('\n'),m=big?mDctx:mctx;m.font=`${wt} 100px ${big?DFAM():BODY_FAM}`;if(HAS_LS)m.letterSpacing='0px';
-  let s=1e9;ls.forEach((l,i)=>{const lw=Math.max(1,m.measureText(l).width);s=Math.min(s,Math.max(w*.25,w-i*STEP)*100/lw)});return s}
+  let s=1e9;ls.forEach((l,i)=>{const lw=Math.max(1,m.measureText(l).width+(big?P.tls*100*[...l].length:0));s=Math.min(s,Math.max(w*.25,w-i*STEP)*100/lw)});return s}
 /* word-wrap small text to a width (long description lines fold instead of running off the sheet) */
 function wrapTo(text,wt,sz,w){
   const m=mctx;m.font=`${wt} ${sz}px ${BODY_FAM}`;if(HAS_LS)m.letterSpacing='0px';
   return String(text).split('\n').map(line=>{const ws=line.split(/ +/),out=[];let cur='';
     ws.forEach(word=>{const t=cur?cur+' '+word:word;if(cur&&m.measureText(t).width>w){out.push(cur);cur=word}else cur=t});
     out.push(cur);return out.join('\n')}).join('\n')}
+/* typography:fit:begin */
+/* large run-on text: fold by words in the title face (with tracking), shrinking until it fits w × h */
+function fitWrap(text,wt,sz,w,h,maxL=99){const m=mDctx;let out='';
+  for(let q=0;q<40;q++){m.font=`${wt} ${sz}px ${DFAM()}`;if(HAS_LS)m.letterSpacing='0px';const tr=P.tls*sz,mw=t=>m.measureText(t).width+tr*[...t].length;
+    const rows=[];let cur='';String(text).split(/\s+/).filter(Boolean).forEach(word=>{const t=cur?cur+' '+word:word;if(cur&&mw(t)>w){rows.push(cur);cur=word}else cur=t});if(cur)rows.push(cur);
+    out=rows.join('\n');if(rows.length*sz*1.08<=h&&rows.length<=maxL&&Math.max(0,...rows.map(mw))<=w)break;sz*=.92}
+  return {s:out,sz}}
+const split2=t=>{const w=t.split(/\s+/).filter(Boolean);if(w.length<2)return [t];let b=1,bd=1e9;for(let i=1;i<w.length;i++){const d=Math.abs(w.slice(0,i).join(' ').length-w.slice(i).join(' ').length);if(d<bd){bd=d;b=i}}return [w.slice(0,b).join(' '),w.slice(b).join(' ')]};
+/* typography:fit:end */
 function blockH(it){const n=it.s.split('\n').length;return (n-1)*it.sz*it.lh+it.sz*CAP}
 function nextRow(G,yEnd){return Math.max(0,Math.ceil((yEnd-G.m+G.g*.5)/(G.rh+G.g)-1e-3))}
 function tplItems(name,G,T){
   const S=P.body*G.u,M=S*P.mid,c=G.cols,Rw=G.rows,it=[];
   const add=o=>{o=Object.assign({wt:400,al:'left',rot:0,lh:P.lead,ls:0},o);const empty=!String(o.s||'').trim();if(empty){o.s='';o.sz=0}
-    o.big=o.k==='title'||o.sz>=S*1.8;
+    o.big=o.big||o.k==='title'||o.sz>=S*1.8;if(o.big&&!o.ls&&String(o.s).replace(/\n/g,'').length>1)o.ls=P.tls;
     if(!empty&&!o.big&&!o.rot){const aw=o.mw??(o.al==='right'?o.x-G.m:o.al==='center'?2*Math.min(o.x-G.m,G.right-o.x):G.right-o.x);if(aw>o.sz*2){o.s=wrapTo(o.s,o.wt,o.sz,aw);
       /* a single word longer than the space can't fold: shrink it to fit */
       mctx.font=`${o.wt} ${o.sz}px ${BODY_FAM}`;const mw=Math.max(...o.s.split('\n').map(l=>mctx.measureText(l).width));if(mw>aw)o.sz*=aw/mw}}
@@ -940,26 +949,91 @@ function tplItems(name,G,T){
     words.forEach((o,i)=>{const col=i%c,row=Math.round(i*(Rw-1)/Math.max(1,n-1));
       add({k:o.k,s:o.w,x:G.x(col),y:G.y(row),sz:o.k==='title'?S*1.6:S,wt:o.k==='title'?tw:400})});
     break}
+  /* typography:templates:begin */
+  case 'tracked':{ /* Yes & Amen: the words of the title set far apart, widely tracked, small copy in the corners */
+    const words=T.title.replace(/\n/g,' ').split(/\s+/).filter(Boolean),n=words.length,h2=Math.floor(c*.45);
+    if(n){const sz=Math.min(M*2.4,G.H*.66/Math.max(1,n-1)/CAP*.7,...words.map(w=>fit(w,tw,span(c-h2))));
+      words.forEach((w,i)=>{const row=Math.round(Rw*(.12+.64*(n<2?.4:i/(n-1))));add({k:'title',s:w,x:G.x(i%2?h2:(i>>1)%2),y:G.y(row),sz,wt:tw,lh:1})})}
+    add({k:'sub',s:T.sub,x:G.x(0),y:G.y(0),sz:S,mw:span(h2)-G.g});
+    add({k:'date',s:DP,x:G.right,y:G.y(0),sz:S,al:'right',mw:span(c-h2)});
+    add({k:'credit',s:T.credit,x:G.x(h2),vb:G.bottom,sz:S*.85});
+    break}
+  case 'bleed':{ /* Japan Brand: the title on its side, bigger than the sheet, cropped by the edges; small block at the foot */
+    const T0=T.title.trim(),ls=(T0.includes('\n')?T0.split('\n'):split2(T0)).map(x=>x.trim()).filter(Boolean),n=ls.length;
+    let used=0;
+    if(n){const sz=Math.min(G.W*.6/n,...ls.map(l=>fit(l,tw,G.H*1.1)));used=n*sz;
+      ls.forEach((l,i)=>add({k:'title',s:l,x:G.W-G.m*.25-i*sz,y:-G.H*.03*(i%2?2:1),sz,wt:tw,lh:1,rot:Math.PI/2}))}
+    const bw=Math.max(span(2),G.W-used-G.m*2.5);let vb=G.bottom;
+    for(let j=D.length-1;j>=0;j--){const o=add({k:'sub',s:D[j],x:G.x(0),vb,sz:j?S:S*1.35,wt:j?400:700,mw:bw});vb=o.y-S*(j===1?.9:.35)}
+    break}
+  case 'broken':{ /* Rundgang: the title cut into short rows regardless of words, a narrow column low on the right */
+    const raw=T.title.replace(/\s+/g,' ').trim(),k=clamp(Math.round(Math.sqrt(raw.length)*1.15),3,7),rows=[];
+    for(let i=0;i<raw.length;i+=k)rows.push(raw.slice(i,i+k).trim());
+    const s1=rows.filter(Boolean).join('\n'),cx=Math.min(c-1,Math.ceil(c*.55)),cw2=G.right-G.x(cx);
+    const sz=Math.min(M*1.7,fit(s1,tw,cw2),G.H*.42/Math.max(1,rows.length));
+    add({k:'title',s:s1,x:G.x(cx),vb:G.bottom-S*2.4,sz,wt:tw,lh:1});
+    add({k:'date',s:T.date,x:G.x(cx),y:G.y(0),sz:Math.min(sz,fit(T.date,tw,cw2)),wt:tw,lh:1,big:true});
+    add({k:'sub',s:T.sub,x:G.x(0),y:G.y(Math.floor(Rw*.45)),sz:S*1.5,wt:500,mw:G.x(cx)-G.x(0)-G.g});
+    add({k:'place',s:T.place,x:G.x(0),vb:G.bottom,sz:S*.85,mw:G.x(cx)-G.x(0)-G.g});
+    add({k:'credit',s:T.credit,x:G.x(cx),vb:G.bottom,sz:S*.85,mw:cw2});
+    break}
+  case 'book':{ /* book cover: title small and tracked across the top, italic subtitle and the rest at the foot */
+    const t1=T.title.replace(/\n/g,' '),t=add({k:'title',s:t1,x:G.W/2,y:G.y(0),sz:Math.min(S*2.6,fit(t1,tw,G.span(c))),wt:tw,lh:1,al:'center'});
+    add({k:'credit',s:T.credit,x:G.W/2,y:end(t)+S*1.4,sz:S*.9,al:'center',mw:span(c*.7)});
+    add({k:'sub',s:T.sub,x:G.x(0),vb:G.bottom,sz:S*1.7,it:1,mw:span(c/2)-G.g});
+    add({k:'date',s:[T.date,T.place].filter(Boolean).join('\n'),x:G.right,vb:G.bottom,sz:S*1.05,al:'right',mw:span(c/2)*.85,ls:.1});
+    break}
+  case 'lineup':{ /* Bromberg: title and date as a pair on top, the rest as one big run-on block at the foot */
+    const rest=D.slice(3),list=rest.length>=2,top=list?T.title:T.sub,ts=Math.min(M*2.2,fit(top,tw,span(c*.55)),fit(T.date,tw,span(c*.4)));
+    const t=add({k:list?'title':'sub',s:top,x:G.x(0),y:G.y(0),sz:ts,wt:tw,lh:1,big:true});
+    const d=add({k:'date',s:T.date,x:G.right,y:G.y(0),sz:ts,wt:tw,lh:1,al:'right',big:true});
+    add({k:'place',s:T.place,x:G.right,y:(T.date?end(d):G.y(0))+S*.9,sz:S,al:'right',mw:span(c*.4)});
+    if(list)add({k:'sub',s:T.sub,x:G.x(0),y:end(t)+S*.9,sz:S,mw:span(c*.55)});
+    else if(rest.length)add({k:'credit',s:rest.join('\n'),x:G.x(0),y:end(t)+S*.9,sz:S,mw:span(c*.55)});
+    const run=list?rest.join(' + '):T.title.replace(/\n/g,' ');
+    if(run){const fw=fitWrap(run,tw,M*2.6,G.span(c),G.H*.34);add({k:'title',s:fw.s,x:G.x(0),vb:G.bottom,sz:fw.sz,wt:tw,lh:1.08})}
+    break}
+  case 'stack':{ /* Mens alors: condensed title stacked down the left, the information in a narrow centred column on the right */
+    const T0=T.title.trim(),lines=(T0.includes('\n')?T0.split('\n'):T0.split(/\s+/)).map(x=>x.trim()).filter(Boolean);
+    const cl=Math.min(c-1,Math.max(1,Math.round(c*.7))),tw2=G.span(cl)-G.g*.5;
+    if(lines.length){const avail=G.H-2*G.m,szs=lines.map(l=>fit(l,tw,tw2)),tot=szs.reduce((a,s)=>a+s*CAP,0),sy=clamp((avail-G.g*(lines.length-1))/Math.max(1,tot),.3,6);
+      let y=G.m;lines.forEach((l,i)=>{add({k:'title',s:l,x:G.x(0),y,sz:szs[i],wt:tw,lh:1,sy});y+=szs[i]*CAP*sy+G.g})}
+    const rx=G.x(cl)+G.g*.5,rw=G.right-rx,cx=rx+rw/2;let y=G.y(0);
+    [[T.sub,S*1.1,700],[T.date,Math.min(M*1.3,fit(T.date,700,rw,false)),700],[T.place,S,500],[T.credit,S*.85,400]].forEach(([s0,sz,wt])=>{if(!s0)return;const o=add({k:'sub',s:s0,x:cx,y,sz,wt,al:'center',mw:rw});y=end(o)+S*1.3});
+    break}
+  case 'spot':{ /* The most special you: all the copy small in the middle of the sheet */
+    const fw=fitWrap(T.title.replace(/\n/g,' '),tw,S*2.2,span(c*.4),G.H*.25,4),nl=fw.s.split('\n').length;
+    const sd=[T.sub,T.date].filter(Boolean).join('\n'),bh=nl*fw.sz*1.05+(sd?S*.9+S*P.lead*sd.split('\n').length:0);
+    mDctx.font=`${tw} ${fw.sz}px ${DFAM()}`;const bw=Math.max(...fw.s.split('\n').map(l=>mDctx.measureText(l).width+P.tls*fw.sz*l.length),span(c*.3));
+    const fg=contrastOn(P.acc);
+    it.push({k:'disc',s:'',x:G.W/2,y:G.H/2,r:Math.hypot(bw/2,bh/2)*1.12+S,disc:P.acc,sz:0,big:true,al:'left',lh:1,ls:0,rot:0,wt:400});
+    const t=add({k:'title',s:fw.s,x:G.W/2,y:G.H/2-bh/2,sz:fw.sz,wt:tw,lh:1.05,al:'center',col:fg});
+    add({k:'sub',s:sd,x:G.W/2,y:end(t)+S*.9,sz:S,al:'center',mw:span(c*.45),col:fg});
+    add({k:'place',s:[T.place,T.credit].filter(Boolean).join('\n'),x:G.W/2,vb:G.bottom,sz:S*.85,al:'center',mw:span(c*.6)});
+    break}
+  /* typography:templates:end */
   }
   return it;
 }
 function animItems(items,G,ph){
   const m=P.rmo,a=P.rmoAmt,k=P.rmoSpd,n=items.length,step=G.cw+G.g;
   items.forEach((it,i)=>{
-    if(m==='slide')it.x+=Math.round(a*3*Math.sin(TAU*ph*k+i*.9))*step;
-    else if(m==='jump'){const st=Math.floor(ph*k*4);it.x+=Math.round((hsh(i*7.1+st*3.3)-.5)*a*5)*step}
-    else if(m==='rise')it.y+=a*(G.rh+G.g)*1.5*Math.sin(TAU*ph*k+i*.7);
-    else if(m==='track')it.ls=a*.3*(.5+.5*Math.sin(TAU*ph*k+i*.6));
-    else if(m==='reveal'){const t0=.04+.5*i/Math.max(1,n);it.vis=ph>.94?0:clamp((ph-t0)/(.12+a*.2))}
+    if(m==='jump'){const st=Math.floor(ph*k*4);it.x+=Math.round((hsh(i*7.1+st*3.3)-.5)*a*5)*step}
     else if(m==='marquee'&&it.k==='title')it.mq=ph*k;
   });
 }
+/* typography:color:begin */
+const lumOf=h=>{h=String(h).replace('#','');const v=h.length===3?[...h].map(x=>parseInt(x+x,16)):[0,2,4].map(i=>parseInt(h.slice(i,i+2),16)||0);return (.299*v[0]+.587*v[1]+.114*v[2])/255};
+/* text colour that reads on a given fill: the text colour or the ground, whichever is further from it */
+const contrastOn=bg=>{const g=colorOf('bg');return Math.abs(lumOf(P.txt)-lumOf(bg))>=Math.abs(lumOf(g)-lumOf(bg))?P.txt:g};
+/* typography:color:end */
 function drawItem(c,it){
+  if(it.disc){c.save();c.fillStyle=it.disc;c.beginPath();c.arc(it.x,it.y,it.r,0,TAU);c.fill();c.restore();return}
   c.save();c.translate(it.x,it.y);if(it.rot)c.rotate(it.rot);if(it.sy)c.scale(1,it.sy);
   const wt=it.big?axWeight(P.rfont,P.rax,it.wt):it.wt;
-  c.font=`${wt} ${it.sz}px ${it.big?DFAM():BODY_FAM}`;c.textAlign=it.al;c.textBaseline='alphabetic';
+  c.font=`${it.it?'italic ':''}${wt} ${it.sz}px ${it.big?DFAM():BODY_FAM}`;c.textAlign=it.al;c.textBaseline='alphabetic';
   if(HAS_LS)c.letterSpacing=(it.ls*it.sz)+'px';
-  const lines=it.s.split('\n'),lh=it.sz*it.lh,fg=colorOf(P.rcol),dir=it.al==='right'?-1:1;
+  const lines=it.s.split('\n'),lh=it.sz*it.lh,fg=it.col||colorOf(P.rcol),dir=it.al==='right'?-1:1;
   let budget=it.vis==null?1e9:Math.floor(it.vis*it.s.replace(/\n/g,'').length);
   lines.forEach((ln,i)=>{
     if(budget<=0)return;const shown=ln.slice(0,budget);budget-=ln.length;
@@ -977,7 +1051,7 @@ function colorOf(k){return k==='ink1'?P.ink0:k==='bg'?P.bg:k==='acc'?P.acc:P.txt
 const inMask=it=>it.big||P.tsrc==='all';
 /* lays out the readable layer and paints the mask text (large text, or all of it) into dcv */
 function layoutText(W,H,ph){
-  const G=grid(W,H,ph);STEP=P.stairs*(G.cw+G.g);
+  const G=grid(W,H,ph);STEP=P.stairs*(G.cw+G.g);BODY_FAM=P.bodyF==='title'?DFAM():'"Inter"';
   /* Title + Description; description lines map onto the template roles, extra lines stack in the last slot */
   const D=applyCase(P.desc||'',P.rcase).split('\n').map(x=>x.trim()).filter(Boolean);
   const T={title:applyCase(P.title||'',P.rcase),D,sub:D[0]||'',date:D[1]||'',place:D[2]||'',credit:D.slice(3).join('\n')};
@@ -1095,12 +1169,33 @@ function randText(){
   const quiet=['none','glass'].includes(P.tmode);
   P.tfill=quiet?'solid':(R()<.75?'none':'solid');P.tsrc=R()<.2?'all':'big';
 }
+/* typography:styles:begin */
+const t2=v=>+v.toFixed(2);
+/* typographic styles: template + face + weight + case + tracking chosen together (most after the references) */
+const TYPE_STYLES=[
+ ['Giant',()=>({tpl:'giant',tls:t2(rf(-.04,0)),bodyF:'inter'}),2],
+ ['Swiss grid',()=>({tpl:pick(['columns','bigdate','corners','stagger','axis','vertical','scatter','cells','repeat','bands','mirror'].filter(k=>TEMPLATES[k])),tls:0,bodyF:'inter'}),2],
+ ['Spaced words',()=>({tpl:'tracked',rfont:pick(['Inter','Helvetica','Space Grotesk','Archivo']),tw:pick([700,900]),rcase:'upper',tls:t2(rf(.22,.42)),bodyF:'inter'}),1],
+ ['Bleed',()=>({tpl:'bleed',rfont:pick(['Inter','Helvetica','Archivo','Space Grotesk']),tw:pick([500,700,700]),rcase:'upper',tls:t2(rf(-.02,.02)),bodyF:'title'}),1],
+ ['Broken column',()=>({tpl:'broken',rfont:pick(['Helvetica','Inter','IBM Plex Sans']),tw:pick([500,500,700]),rcase:pick(['upper','none']),tls:0,bodyF:'title',stairs:0}),1],
+ ['Book cover',()=>({tpl:'book',rfont:'Instrument Serif',tw:400,rcase:'upper',tls:t2(rf(.12,.24)),bodyF:'title',stairs:0}),1],
+ ['Line-up',()=>({tpl:'lineup',rfont:pick(['Space Grotesk','Inter','Archivo','IBM Plex Sans']),tw:pick([500,700]),rcase:'upper',tls:0,bodyF:'title',stairs:0}),1],
+ ['Stacked',()=>({tpl:'stack',rfont:pick(['Anton','Anton','Archivo Black','Bricolage']),tw:900,rcase:'upper',tls:0,bodyF:'inter',stairs:0}),1],
+ ['Small center',()=>({tpl:'spot',rmo:'none',rfont:pick(['Inter','Helvetica','Space Grotesk']),tw:700,rcase:'upper',tls:t2(rf(0,.08)),bodyF:'inter',stairs:0}),1],
+];
+function applyType(){const bag=TYPE_STYLES.filter(t=>TEMPLATES[t[1]().tpl]).flatMap(t=>Array(t[2]).fill(t)),st=pick(bag),o=st[1]();
+  if(USERF[P.rfont]||(o.rfont&&!READ_FONTS[o.rfont]))delete o.rfont;if(o.rfont&&o.rfont!==P.rfont)P.rax={};Object.assign(P,o);P.tstyle=st[0]}
+/* small-title styles need a solid title: with fill None it would vanish. Wraps the lab's own randAll */
+const SMALL_TPL=['tracked','broken','book','lineup','spot'];
+if(typeof randAll==='function'){const ra0=randAll;randAll=function(...a){const r=ra0.apply(this,a);if(P.tfill==='none'&&SMALL_TPL.includes(P.tpl))P.tfill='solid';return r}}
+/* typography:styles:end */
 function randLayout(){
   P.tpl=pick(Object.keys(TEMPLATES)); /* the photo is the hero: no extra weight on Giant title */P.stairs=pick([0,0,0,1,2]);
   if(!USERF[P.rfont]){P.rfont=pick(Object.keys(READ_FONTS).filter(n=>!USERF[n]));P.rax={}}P.tw=pick([500,700,900,900]);
   P.tspan=+rf(.45,1).toFixed(2);P.body=ri(11,20);P.mid=+rf(1.7,3.2).toFixed(2);P.lead=+rf(1.05,1.3).toFixed(2);
   P.cols=pick([4,6,6,8,8,12]);P.rows=pick([6,8,12,12,16]);P.margin=ri(22,60);P.gutter=ri(6,22);
   P.rcase=pick(['none','upper','upper','lower']);P.band=R()<.1;P.rblend='source-over';
+  applyType();
 }
 function setPalette(i){const pl=PALETTES[i];P.pal=i;P.bg=pl[1];P.ink0=pl[2];P.ink1=pl[3];P.acc=pl[4];P.fin.grade=pl[5];P.fin.con=pl[6];const [r,g,b]=hex2rgb(pl[1]);P.txt=.3*r+.59*g+.11*b<.5?pl[3]:pl[2]}
 function randColors(){
@@ -1258,11 +1353,13 @@ function buildUI(){
   d.append(el('div',{className:'hint',textContent:'The large text (title) is the mask the photo reacts to. Line breaks make lines in Giant title.'}));
   cText(d,P,'desc','Description',9);d.lastChild.querySelector('textarea').addEventListener('input',toCustom);
   d.append(el('div',{className:'hint',textContent:'Each line is a separate element: the first lines take the template’s main slots (subtitle, date, place), the rest stack at the end.'}));
-  d=sec('lay','Layout',{dice:randLayout,tag:'Swiss grid'});
+  d=sec('lay','Layout',{dice:randLayout,tag:TEMPLATES[P.tpl]});
   cSel(d,P,'tpl',TEMPLATES,'Template');
   cFont(d,'rfont',READ_FONTS,'read',P.rax);
   if(!axesOf(P.rfont).some(a=>a.tag==='wght'))cSel(d,P,'tw',[[300,'Light'],[400,'Regular'],[500,'Medium'],[700,'Bold'],[900,'Black']],'Title weight');
   cRange(d,P,'tspan',.3,1,.01,'Title span');
+  cRange(d,P,'tls',-.08,.6,.01,'Title tracking');
+  cSel(d,P,'bodyF',[['inter','Inter'],['title','Same as title']],'Small text');
   cRange(d,P,'body',8,30,1,'Body size');
   cRange(d,P,'mid',1.2,4,.01,'Date scale');
   cRange(d,P,'lead',.9,1.6,.01,'Leading');
