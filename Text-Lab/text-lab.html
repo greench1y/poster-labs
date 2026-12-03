@@ -153,7 +153,7 @@ Object.assign(READ_FONTS,{'Archivo Black':'"Archivo Black"','Anton':'"Anton"','U
 const CASES={none:'As typed',upper:'UPPER',lower:'lower'};
 const EMO={none:'None',drift:'Drift',shuffle:'Shuffle',marquee:'Marquee',type:'Typing'};
 /* arrangements of the title's letters */
-const ARRS={fill:'Fill the page',stack:'Stack',stairs:'Stairs',grid:'Letter grid',repeat:'Repeat rows',rings:'Rings',tumble:'Tumble',column:'Column',axis:'Line up',fan:'Fan bands'};
+const ARRS={fill:'Fill the page',stack:'Stack',stairs:'Stairs',grid:'Letter grid',repeat:'Repeat rows',rings:'Rings',tumble:'Tumble',column:'Column',axis:'Line up',fan:'Fan bands',brick:'Letter wall'};
 const AXR={upright:'Upright',along:'Along the axis',across:'Across the axis',alt:'Alternate ±90°',random:'Random quarter turns'};
 const GRAV={still:'Off — resting pile',drop:'Floor opens',flip:'Down ↔ up',sides:'Left ↔ right',round:'Round — down, left, up, right'};
 const TUMV={right:'Slope right',left:'Slope left',mound:'Mound'};
@@ -217,7 +217,7 @@ const DEF={
  arr:'fill',marg:34,lead:.12,track:.02,span:.9,rows:9,rshift:.37,scroll:1,
  unit:'letter',wvar:.5,hvar:0,rotj:0,jit:0,gsx:1,gsy:1,swave:0,swf:1,smo:'stretch',samt:.5,sspd:1,
  flat:0,frun:3,flatK:.32,flatSh:1.6,flatSx:2.2,salign:'center',flatFl:.3,fspd:0,
- axA:90,axR:'upright',axC:.9,axKeep:false,axZig:.3,axLines:false,axFlip:false,fanS:10,fanB:-4,fanP:1.2,fanPv:0,tumV:'right',grav:'still',gcyc:1,gfall:.55,gbnc:.5,gspin:.6,
+ axA:90,axR:'upright',axC:.9,axKeep:false,axZig:.3,axLines:false,axFlip:false,fanS:10,fanB:-4,fanP:1.2,fanPv:0,tumV:'right',bkCols:9,bkCrowd:.6,bkRot:.6,ls:false,lsP:6,lsS:.5,lsA:0,lsD:1,worn:0,grav:'still',gcyc:1,gfall:.55,gbnc:.5,gspin:.6,
  crop:0,cropR:.3,lgrad:'off',dood:0,doodW:1,syms:'№%:,.;()_+*#&@!?/',smear:0,smearA:0,smearK:true,extN:6,
  fmode:'mono',box:'none',boff:1,bgrad:false,bpad:.08,ext:0,extA:135,extM:'shade',ol:0,fa:1,
  brk:[mkBrk('slices',true,{p:[.06,9,0],sp:1}),mkBrk('liquify',false),mkBrk('shatter',false)],
@@ -271,6 +271,7 @@ uniform vec2 uRes;uniform float uT,uSeed,uAA;
 uniform vec4 uWA[3],uWB[3],uWC[3];
 uniform int uWN,uGN,uEchoN,uGhost,uRGBM;
 uniform float uSmear,uSmearA,uSmK;uniform int uSN;
+uniform float uLSP,uLSL,uLSA,uLSD,uWorn;vec2 gFc;
 uniform float uRGB,uRGBAng,uEchoD,uEchoAng,uEchoF,uEchoT,uBleed,uGrain,uGhA;
 uniform vec3 uBg,uAcc;
 uniform sampler2D uTxt;
@@ -376,11 +377,17 @@ float envf(vec2 p,int i){int m=int(uWB[i].y+.5);float s=uWC[i].x,asp=uRes.x/uRes
 }
 vec4 samp(vec2 w){vec2 uv=w*vec2(uRes.y/uRes.x,1.)+.5;
  if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec4(0.);
+ /* line screen (Scheinbar wirklich): straight lines whose thickness follows the softened letter coverage */
+ if(uLSP>0.){vec4 b=textureLod(uTxt,uv,uLSL);float cov=pow(b.a,.55)*uLSD;vec2 dd=vec2(-sin(uLSA),cos(uLSA));
+  float d=abs(fract(dot(gFc,dd)/uLSP)-.5)*2.,aa=1.5/uLSP,mk=(1.-smoothstep(cov-aa,cov+aa,d))*step(.015,b.a);return vec4(b.rgb/max(b.a,1e-3)*mk,mk);}
+ /* worn print (le mur): ragged ink edges and small voids, like old wood type */
+ if(uWorn>0.&&uBleed<=0.){vec4 t=textureLod(uTxt,uv,1.2);float n=vn(gFc*.11)*.6+vn(gFc*.45)*.4,thr=.5+(n-.5)*uWorn*.9;
+  float a=smoothstep(thr-.05,thr+.05,t.a)*mix(1.,smoothstep(.12,.32,vn(gFc*.8+3.)+(1.-uWorn)*.5),uWorn);return vec4(t.rgb/max(t.a,1e-3)*a,a);}
  if(uBleed>0.){vec4 b=textureLod(uTxt,uv,uBleed);float a=smoothstep(.38,.62,b.a);return vec4(b.rgb/max(b.a,1e-3)*a,a);}
  return textureLod(uTxt,uv,0.);}
 vec3 unp(vec4 c){return c.rgb/max(c.a,1e-3);}
 vec3 shadeAt(vec2 fc){
- vec2 w0=(fc-uRes*.5)/uRes.y,w=w0,w1=w0;gCut=0.;
+ vec2 w0=(fc-uRes*.5)/uRes.y,w=w0,w1=w0;gCut=0.;gFc=fc;
  for(int i=0;i<uWN;i++){if(uWB[i].w>.5){w=mix(w,brk(w,i),envf(w0,i));}if(i==0)w1=w;}
  vec3 col=uBg;
  if(uGhost==1||uGhost==2){vec4 g=samp(uGhost==1?w0:w1);col=mix(col,uAcc,g.a*uGhA);}
@@ -441,6 +448,7 @@ function renderGL(ph){
   gl.uniform1f(U('uRGB'),P.rgb);gl.uniform1f(U('uRGBAng'),P.rgbA*Math.PI/180);gl.uniform1i(U('uRGBM'),P.rgbM|0);
   gl.uniform1f(U('uGrain'),P.grain);
   gl.uniform1f(U('uSmear'),P.smear);gl.uniform1f(U('uSmearA'),P.smearA*Math.PI/180);gl.uniform1f(U('uSmK'),P.smearK?1:0);gl.uniform1i(U('uSN'),14);
+  gl.uniform1f(U('uLSP'),P.ls?Math.max(1.5,P.lsP*RH/1000):0);gl.uniform1f(U('uLSL'),Math.max(0,1+P.lsS*4.5+Math.log2(RH/1200)));gl.uniform1f(U('uLSA'),P.lsA*Math.PI/180);gl.uniform1f(U('uLSD'),P.lsD);gl.uniform1f(U('uWorn'),P.worn);
   gl.drawArrays(gl.TRIANGLES,0,3);
 }
 
@@ -606,6 +614,22 @@ function layoutTitle(ph,box){
         put(k,q0,{x:q0.x+gv[0]*(al*ea-bo)+pp[0]*pe*ep,y:q0.y+gv[1]*(al*ea-bo)+pp[1]*pe*ep,
           rot:lerp(q0.rot,q1.rot,ep)+Math.sin(Math.PI*e)*P.gspin*(hsh(k*3.3+i1)-.5)*4,sz:lerp(q0.sz,q1.sz,ep),a:lerp(q0.aa,q1.aa,ep),sx:lerp(q0.mir,q1.mir,ep)})});
     }
+  }else if(P.arr==='brick'){
+    /* letter wall (le mur): the title's letters, repeated, packed into columns of different widths. A share of them is
+       turned a quarter or half turn; each letter is fitted to its column, and towards the bottom they crowd and overprint */
+    const src=[...lines0.join('').replace(/\s+/g,'')];if(!src.length)return out;
+    const nC=Math.max(1,P.bkCols|0),cw=[];for(let c=0;c<nC;c++)cw.push(.45+hsh(c*7.7+3)*1.3);const cs=cw.reduce((s2,v)=>s2+v,0);
+    let x=X0,q=0;
+    for(let c=0;c<nC;c++){const w=W*cw[c]/cs;let y=Y0+hsh(c*3.1+1)*w*.35;
+      while(y<Y1&&q<4000){const ch=src[q%src.length],a100=advs(ch)[0],h0=hsh(q*5.3+c*1.7);
+        const r=h0<P.bkRot?[Math.PI/2,-Math.PI/2,Math.PI][Math.floor(hsh(q*2.9+7)*3)]:0,side=Math.abs(Math.sin(r))>.5;
+        let sz,sx=1,h;
+        if(side){sz=w*.97/CAP;h=a100*sz/100}
+        else{sz=Math.min(w*.97*100/a100,w*1.25/CAP);sx=w*.97/(a100*sz/100);h=sz*CAP}
+        const t=clamp((y-Y0)/H),step=h*(1-P.bkCrowd*t*t*.8)+H*.004;
+        out.push(mkPiece(ch,q,c,c,x+w/2,y+h/2,sz,a100*sz/100,{rot:r,sx}));q++;y+=step}
+      x+=w}
+    gi=q;
   }else if(P.arr==='axis'){
     /* letters lined up on an axis — horizontal, vertical or diagonal; each letter stretched and turned on its own */
     const L=P.axLines?lines0.map(l=>l.replace(/\s+/g,'')).filter(Boolean):[lines0.join('').replace(/\s+/g,'')];
@@ -646,7 +670,7 @@ function layoutTitle(ph,box){
   out.forEach(p=>{const s=p.sz;
     if(P.arr!=='fill'&&P.arr!=='stack'&&P.arr!=='stairs'&&P.arr!=='grid'&&P.arr!=='repeat')p.sx*=Math.max(.2,1+P.wvar*(hu(p,1)-.5)*1.6);
     if(P.arr!=='fill')p.sy*=Math.max(.2,1+P.hvar*(hu(p,2)-.5)*1.6);else p.sy*=Math.max(.3,1-P.hvar*.6*hu(p,2));
-    if(P.arr!=='rings'&&P.arr!=='tumble'&&P.arr!=='column'&&P.arr!=='fan')p.rot+=P.rotj*(hu(p,3)-.5)*Math.PI*.7;
+    if(P.arr!=='rings'&&P.arr!=='tumble'&&P.arr!=='column'&&P.arr!=='fan')p.rot+=(P.arr==='brick'?.15:1)*P.rotj*(hu(p,3)-.5)*Math.PI*.7;
     p.x+=P.jit*(hu(p,4)-.5)*s*.7;p.y+=P.jit*(hu(p,5)-.5)*s*.7;
     if(P.arr!=='fill'&&P.arr!=='repeat'){p.sx*=P.gsx}p.sy*=P.gsy;
     if(P.swave)p.sy*=Math.max(.15,1+P.swave*Math.sin(TAU*(p.i/n)*Math.max(.5,P.swf)));
@@ -827,7 +851,7 @@ function frame(now){
 function rq(q){let v=q[5]?rf(q[5][0],q[5][1]):rf(q[1],q[2]);if(q[3]>=1)v=Math.round(v);else v=Math.round(v/q[3])*q[3];return +clamp(v,q[1],q[2]).toFixed(4)}
 function randFont(){if(!USERF[P.rfont]){P.rfont=pick(Object.keys(READ_FONTS).filter(n=>!USERF[n]));P.rax={}}P.tw=R()<.6?900:pick([400,500,700])}
 function randArrange(){
-  P.arr=wpick({fill:3,stack:1.4,stairs:1,grid:1,repeat:1.6,rings:.8,tumble:.9,column:.3,axis:1.6,fan:1.1});
+  P.arr=wpick({fill:3,stack:1.4,stairs:1,grid:1,repeat:1.6,rings:.8,tumble:.9,column:.3,axis:1.6,fan:1.1,brick:1.2});
   P.marg=ri(20,60);P.lead=r2(0,.4);P.track=R()<.7?r2(-.02,.06):r2(.08,.3);P.span=r2(.7,1);P.salign=R()<.5?'left':'center';
   P.rows=P.arr==='rings'?ri(4,9):ri(5,16);P.rshift=r2(.1,.9);P.scroll=pick([0,1,1,-1,2]);
   if(P.arr==='column'){P.lead=r2(0,.15);P.track=0}
@@ -836,6 +860,7 @@ function randArrange(){
   P.axC=r2(.4,1);P.axKeep=R()<.3;
   P.axZig=R()<.5?r2(.1,.8):0;P.axLines=R()<.4;P.axFlip=R()<.3;
   if(P.arr==='axis'){P.lead=r2(0,.5);P.track=0}
+  P.bkCols=ri(4,10);P.bkCrowd=r2(0,1);P.bkRot=r2(.3,.85);
   P.fanS=r2(3,15);P.fanB=r2(-12,12);P.fanP=r2(.3,2);P.fanPv=ri(0,1);if(P.arr==='fan')P.lead=r2(0,.3);
 }
 function randSculpt(){
@@ -868,6 +893,8 @@ function randBreaks(){for(let i=0;i<3;i++)randBreak(i)}
 function randFinish(){
   P.echoN=R()<.2?ri(2,8):0;P.echoD=r2(.004,.03);P.echoA=ri(0,359);P.echoF=r2(.55,.9);P.echoT=R()<.4?r2(.3,1):0;
   P.ghost=R()<.15?pick(['behind','half','diff']):'off';P.ghA=r2(.4,1);
+  P.ls=R()<.12;P.lsP=r2(3,12);P.lsS=r2(.2,1);P.lsA=R()<.6?pick([0,90]):ri(0,179);P.lsD=r2(.7,1);
+  P.worn=R()<(P.arr==='brick'?.45:.12)?r2(.3,1):0;
   P.smear=R()<.12?r2(.015,.08):0;P.smearA=R()<.5?pick([0,90,180,270]):ri(0,359);P.smearK=R()<.6;
   P.bleed=R()<.15?r2(.3,1):0;P.rgb=R()<.22?r2(.002,.008):0;P.rgbA=ri(0,359);P.rgbM=ri(0,1);P.grain=R()<.25?r2(.1,.5):0;
 }
@@ -903,8 +930,11 @@ function randAll(){randFont();randArrange();randSculpt();randFill();randBreaks()
   if(P.rgb&&lum(hex2rgb(P.pal[0]))>.5)P.rgb=+(P.rgb*.6).toFixed(4);
   /* clean randomness: two breaks share one budget, and a broken title keeps its letters steady */
   /* complexity budget: a poster carries one or two strong ideas, not all of them at once */
-  const strong=[P.crop>0,P.ext>1,['axis','fan','tumble','rings','column'].includes(P.arr),P.flat>0,P.smear>0,P.dood>0,P.box!=='none'].filter(Boolean).length;
-  if(strong>=1&&R()<.45)P.brk[0].on=false;
+  const strong=[P.ls,P.crop>0,P.ext>1,['axis','fan','tumble','rings','column','brick'].includes(P.arr),P.flat>0,P.smear>0,P.dood>0,P.box!=='none'].filter(Boolean).length;
+  if(strong>=1&&R()<(P.arr==='brick'?.7:.45))P.brk[0].on=false;
+  /* the letter wall is busy by itself: flat ink, few extras */
+  if(P.arr==='brick'){P.rotj=Math.min(P.rotj,.2);P.jit=0;P.flat=0;P.crop=0;P.ext=0;P.smear=0;P.echoN=0;P.ghost='off';P.bleed=0;P.lgrad='off';P.dood=0;
+    if(R()<.7)P.box='none';if(R()<.5)P.fmode='mono';P.brk.forEach(b=>{if(b.on)b.p[0]=+(b.p[0]*.5).toFixed(4)})}
   if(strong>=1){P.brk[1].on=false;P.brk[2].on=false}
   if(strong>=2){P.echoN=0;P.ghost='off';P.bleed=0;if(R()<.5)P.rgb=0;if(P.crop>0||P.ext>1)P.brk[0].on=false}
   if(strong>=3){if(P.smear&&P.dood)P.dood=0;if(P.crop>0&&P.ext>0)P.ext=0;if(P.flat>0&&P.crop>0)P.flat=0}
@@ -1095,6 +1125,7 @@ function buildUI(){
     if(P.grav!=='still'){cRange(d,P,'gcyc',1,4,1,'Cycles');cRange(d,P,'gfall',.2,.9,.01,'Fall time');cRange(d,P,'gbnc',0,1.5,.01,'Bounce');cRange(d,P,'gspin',0,3,.01,'Tumble spin')}}
   if(P.arr==='axis'){cRange(d,P,'axA',-90,90,1,'Axis angle');cSel(d,P,'axR',AXR,'Letters');cRange(d,P,'axC',.05,1,.01,'Across fill');cChk(d,P,'axKeep','Keep proportions');
     cRange(d,P,'axZig',0,1.5,.01,'Zigzag');cChk(d,P,'axLines','Line per axis');cChk(d,P,'axFlip','Mirror every other')}
+  if(P.arr==='brick'){cRange(d,P,'bkCols',1,30,1,'Columns');cRange(d,P,'bkRot',0,1,.01,'Turned');cRange(d,P,'bkCrowd',0,1,.01,'Crowd at bottom')}
   if(P.arr==='fan'){cRange(d,P,'fanS',0,30,.1,'Fan spread');cRange(d,P,'fanB',-40,40,.1,'Tilt');cRange(d,P,'fanP',0,4,.01,'Perspective');cSel(d,P,'fanPv',[[0,'Grows to the right'],[1,'Grows to the left']],'Bands')}
   d.append(el('div',{className:'hint',textContent:'Fill stretches every line to the full width and the lines to the full height. Repeat and Rings run the title over and over; Scroll / Turn moves them by whole repeats per loop.'}));
 
@@ -1142,6 +1173,8 @@ function buildUI(){
   cRange(d,P,'echoN',0,12,1,'Echo',buildUI);
   if(P.echoN>0){cRange(d,P,'echoD',.001,.06,.001,'Echo step');cRange(d,P,'echoA',0,360,1,'Echo angle');cRange(d,P,'echoF',.3,1,.01,'Echo fade');cRange(d,P,'echoT',0,1,.01,'Echo → accent')}
   cSel(d,P,'ghost',GHOSTS,'Ghost',buildUI);if(P.ghost!=='off')cRange(d,P,'ghA',0,1,.01,'Ghost strength');
+  cChk(d,P,'ls','Line screen',buildUI);if(P.ls){cRange(d,P,'lsP',1.5,30,.1,'Line period');cRange(d,P,'lsS',0,1,.01,'Line softness');cRange(d,P,'lsD',.3,1,.01,'Line weight');cRange(d,P,'lsA',0,180,1,'Line angle')}
+  cRange(d,P,'worn',0,1,.01,'Worn print');
   cRange(d,P,'smear',0,.2,.001,'Smear',buildUI);if(P.smear>0){cRange(d,P,'smearA',0,360,1,'Smear angle');cChk(d,P,'smearK','Keep sharp')}
   cRange(d,P,'bleed',0,1.5,.01,'Ink bleed');
   cRange(d,P,'rgb',0,.02,.0005,'RGB split',buildUI);
