@@ -908,7 +908,13 @@ function pickWords(words,amt,mode,salt){const res=[];if(amt<=0)return res;
 function buildMarks(ph){
   MH=[];MC=[];if(!P.mkOn||(P.hlA<=0&&P.cnA<=0))return;
   const {cw,ch}=G,words=typedWords(ph),fl=Object.keys(FLUO);
-  const make=(list,arr,isC)=>list.forEach(({pts:pts0,key,tall})=>{
+  /* a stroke is cut where the text turns sharply or jumps (line wrap, path folding back): each piece then gets its own blunt ends, no spikes */
+  const splitPts=p=>{const out=[[p[0]]];
+    for(let k=1;k<p.length;k++){const dx=p[k][0]-p[k-1][0],dy=p[k][1]-p[k-1][1],d=Math.hypot(dx,dy);let cut=d>cw*3.5;
+      if(!cut&&k>=2){const ex=p[k-1][0]-p[k-2][0],ey=p[k-1][1]-p[k-2][1],e=Math.hypot(ex,ey);if(e>1e-3&&d>1e-3&&(dx*ex+dy*ey)/(d*e)<.75){out.push([p[k-1],p[k]]);continue}}
+      if(cut)out.push([p[k]]);else out[out.length-1].push(p[k])}
+    return out};
+  const make=(list,arr,isC)=>list.forEach(({pts:pts00,key,tall})=>splitPts(pts00).forEach(pts0=>{
     const f=pts0[0],sd=hi(key,isC?9:3,P.mkSeed);
     const col=isC?[.07,.07,.08]:hex2rgb(FLUO[P.hlC==='mixed'?fl[Math.floor(sd*fl.length)]:P.hlC]);
     const al=isC?1:P.hlO,h=ch*(isC?P.cnH:P.hlH)*(tall?1.32:1+(sd-.5)*.12);
@@ -928,10 +934,10 @@ function buildMarks(ph){
     /* joint normal = average of the two neighbouring segment normals, scaled so the ribbon keeps its width */
     const nrm=k=>{const a=pts[Math.max(0,k-1)],b=pts[k],c=pts[Math.min(n-1,k+1)];
       const n1=k>0?[-(b[1]-a[1]),b[0]-a[0]]:null,n2=k<n-1?[-(c[1]-b[1]),c[0]-b[0]]:null,u=v=>{const l=Math.hypot(v[0],v[1])||1;return [v[0]/l,v[1]/l]};
-      if(!n1)return u(n2);if(!n2)return u(n1);const a1=u(n1),a2=u(n2),m=u([a1[0]+a2[0],a1[1]+a2[1]]),cs=Math.max(.5,m[0]*a1[0]+m[1]*a1[1]);return [m[0]/cs,m[1]/cs]};
+      if(!n1)return u(n2);if(!n2)return u(n1);const a1=u(n1),a2=u(n2),m=u([a1[0]+a2[0],a1[1]+a2[1]]),cs=Math.max(.75,m[0]*a1[0]+m[1]*a1[1]);return [m[0]/cs,m[1]/cs]};
     const NR=pts.map((_,k)=>nrm(k));
     let acc=0;for(let k=1;k<n;k++){const A=pts[k-1],B=pts[k],l=Math.hypot(B[0]-A[0],B[1]-A[1]);if(l<1e-3)continue;
-      arr.push(A[0],A[1],B[0],B[1],col[0],col[1],col[2],al,h,sd*40,acc,acc+l,tot,NR[k-1][0],NR[k-1][1],NR[k][0],NR[k][1]);acc+=l}});
+      arr.push(A[0],A[1],B[0],B[1],col[0],col[1],col[2],al,h,sd*40,acc,acc+l,tot,NR[k-1][0],NR[k-1][1],NR[k][0],NR[k][1]);acc+=l}}));
   make(pickWords(words,P.hlA,P.hlM,11),MH,false);
   make(pickWords(words,P.cnA,P.cnM,23),MC,true);
 }
