@@ -248,6 +248,22 @@ const PRESETS=[
  {n:'Festival line-up',title:'Basel Noise Festival',desc:'Three days of loud music\n12–14.06.2027\nKaserne, Basel\nVera Stone\nThe Long Hum\nNoor & Kit\nPale Static\nOdd Machines\nMarta Velez\nDJ Lumen\nbaselnoise.example'},
  {n:'Symposium',title:'International Symposium on Generative Graphic Design',desc:'Two days of talks and workshops\n03–04.10.2027\nUniversity of Applied Arts\nRegistration open'},
  {n:'Announcement',title:'Closed for Renovation',desc:'Back in spring'},
+ {n:'Two words',title:'Riot Club',desc:'Sat 18.09'},
+ {n:'Opening',title:'Opening',desc:'Vernissage\nFri 03.03, 19:00\nGallery Pod Lampou'},
+ {n:'Cancelled',title:'Cancelled',desc:'Sorry. See you next year.'},
+ {n:'Long word',title:'Unforgettableness',desc:'Group show\n2028'},
+ {n:'Lost cat',title:'Lost Cat',desc:'Grey, answers to Pixel\nLast seen near Vinohradská 12\nCall +420 000 000 000'},
+ {n:'Album release',title:'Static / Bloom',desc:'Album release party\nLow Tide Collective\n15.05 / Doors 20:00\nCross Club, Praha'},
+ {n:'Action',title:'No More Grey Walls',desc:'Public drawing action\nSun 10.04 / 14:00\nNáměstí Míru\nBring your own chalk'},
+ {n:'Night run',title:'Night Run 10K',desc:'Through the old town\nSat 21.08 / 22:00\nStart at Letná\nnightrun.example'},
+ {n:'Flea market',title:'Flea Market',desc:'Records, books, broken lamps\nEvery first Sunday\n08:00–14:00\nOld tram depot'},
+ {n:'Workshop',title:'Draw Badly',desc:'A workshop on ugly lines\nEvery Tuesday, 19:00\nStudio Kolektiv\n12 places, sign up at the bar\n@drawbadly'},
+ {n:'Book launch',title:'Notes on Scribbling',desc:'Book launch & reading\nwith the author Petra Novák\nThu 14.10 / 19:00\nBookshop Fišer'},
+ {n:'Zine fair',title:'Small Press Fair',desc:'Zines, prints & risograph\n27–28.11.2027\nDruhá ulice 9, Brno\nFree entry\nsmallpress.example'},
+ {n:'Open studio',title:'Open Studio',desc:'Come in, look around\nSat & Sun 11:00–18:00\nKomunardů 30, 3rd floor\n@open.studio.komunardu.thirty'},
+ {n:'Theatre',title:'The Woman Who Forgot Her Own Name',desc:'A play in two acts\nDirected by Ivo Šimek\nPremiere 07.02.2028\nDivadlo Archa\narcha.example'},
+ {n:'Manifesto',title:'Everything you draw is a crossed-out version of something else',desc:''},
+ {n:'Rave',title:'Techno Is Not a Crime',desc:'All night long\n31.12.2027 — 01.01.2028\nWarehouse 7, Holešovice\nKlara K\nSub Zero\nNeon Fauna\nRiff Raff\nMoth\nB2B Hana & Iggy\nLate Bus\n18+ / ID required\nwarehouse7.example'},
 ];
 let P=JSON.parse(JSON.stringify(DEF));
 /* repairs P after loading it from storage or from a saved variant */
@@ -867,10 +883,13 @@ function tplItems(name,G,T){
     add({k:'credit',s:T.credit,x:G.right,vb:big.y-big.sz*.35,sz:S*.85,al:'right'});
     break}
   case 'giant':{ /* title lines stretched to fill the page, small text in one footer row */
-    const T0=T.title.trim(),lines=(T0.includes('\n')?T0.split('\n'):T0.split(/\s+/)).map(s=>s.trim()).filter(Boolean);
+    const T0=T.title.trim();let lines=(T0.includes('\n')?T0.split('\n'):T0.split(/\s+/)).map(s=>s.trim()).filter(Boolean);
+    /* a long title (a sentence) goes two words a line, not one */
+    if(!T0.includes('\n')&&lines.length>5){const w=lines;lines=[];for(let i=0;i<w.length;i+=2)lines.push(w.slice(i,i+2).join(' '))}
     if(lines.length){
       const foot=footH(),avail=G.H-2*G.m-foot,szs=lines.map(l=>fit(l,tw,G.span(c)));
-      const tot=szs.reduce((a,s)=>a+s*CAP,0),sy=clamp((avail-G.g*(lines.length-1))/Math.max(1,tot),.3,6);
+      const tot=szs.reduce((a,s)=>a+s*CAP,0),raw=(avail-G.g*(lines.length-1))/Math.max(1,tot),sy=clamp(raw,.3,6);
+      if(raw<.3)for(let i=0;i<szs.length;i++)szs[i]*=raw/.3; /* still too tall: smaller, never off the sheet */
       let y=G.m;lines.forEach((l,i)=>{add({k:'title',s:l,x:G.x(0),y,sz:szs[i],wt:tw,lh:1,sy});y+=szs[i]*CAP*sy+G.g});
     }
     footer();
