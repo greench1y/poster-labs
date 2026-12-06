@@ -103,6 +103,7 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
       <button id="bFx" title="Randomize the effect stack">Effects <kbd>E</kbd></button>
       <button id="bLay" title="Randomize the readable layout">Layout <kbd>L</kbd></button>
       <button id="bCol" title="Random palette">Colors <kbd>C</kbd></button>
+      <button id="bTxt" title="Randomize how the text acts on the background">Text <kbd>T</kbd></button>
       <button id="bWall" title="Preview a row of static banners on a wall"><input type="checkbox" id="cWall" tabindex="-1"> Wall <kbd>V</kbd></button>
       <span class="sp"></span>
       <button id="bSave" title="Save this variant to come back to it later">★ Save</button>
@@ -181,12 +182,16 @@ const PALETTES=[
 ];
 
 function mkSlot(type,on,o={}){return Object.assign({on,type,mode:0,op:0,amt:1,p:FX[type].ps.map(q=>q[4]),lt:0,ld:0,ls:1},o)}
+/* how the readable title acts on the background (index = shader mode) */
+const TMODES={none:'None — text on top',outside:'Background avoids letters',inside:'Background only in letters',dark:'Darker in letters',pale:'Faded outside letters',invert:'Inverted in letters',pixel:'Pixels in letters',displace:'Glass letters',lglass:'Liquid glass'};
+const GLASS_K=['displace','lglass'];
 const DEF={tshow:true,wall:false,wallN:5,wallMode:'mix',wallPeople:2,wallTex:true,
  fmt:'3:4',q:.75,loop:6,seed:1234,
  title:'Open Jam #30',desc:'Noise Kitchen\n2.12.2026 / 18:00\nKino, Petrohradská\n@noise.kitchen',
- tpl:'columns',rfont:'Inter',tw:500,tspan:1,body:15,mid:2.4,lead:1.15,cols:8,rows:12,margin:38,gutter:12,stairs:1,rcase:'none',rcol:'text',band:false,rblend:'source-over',grid:false,
+ tpl:'columns',rfont:'Inter',tw:500,tls:0,bodyF:'inter',tspan:1,body:15,mid:2.4,lead:1.15,cols:8,rows:12,margin:38,gutter:12,stairs:1,rcase:'none',rcol:'text',band:false,rblend:'source-over',grid:false,
  rax:{},
  rmo:'none',rmoAmt:.5,rmoSpd:1,
+ tmode:'none',tamt:.6,tblur:0,tfrost:0,tdisp:.6,tfill:'solid',
  bsrc:'',blay:'fill',bscale:1,brot:0,btilt:0,btrack:-.02,blead:.92,bmargin:20,boutline:0,bmo:'scroll',bmoAmt:.5,bmoSpd:1,
  slots:[mkSlot('distort',true,{mode:2,p:[.55,1.6,1,1]}),mkSlot('feedback',true,{mode:3,p:[8,.2,.93,1.2],amt:1}),mkSlot('halftone',false),mkSlot('noise',true,{p:[1.5,.25,.5,1],amt:.6})],
  bg:'#1d3fe0',inks:['#21d84a','#d9dce6','#f3ef2b','#21d84a'],nInk:4,txt:'#1d3fe0',acc:'#f3ef2b',map:'steps',cut:.08,cyc:0,inv:false,bblend:'source-over',
@@ -231,6 +236,8 @@ try{const s=JSON.parse(localStorage.getItem(LSKEY)||'null');if(s&&typeof s==='ob
   if(!Array.isArray(P.slots)||P.slots.length!==4||P.slots.some(x=>!x||!FX[x.type]))P.slots=JSON.parse(JSON.stringify(DEF.slots));
   P.slots.forEach(x=>{const d=FX[x.type];if(!Array.isArray(x.p)||x.p.length!==d.ps.length)x.p=d.ps.map(q=>q[4])});
   if(!FORMATS[P.fmt])P.fmt=DEF.fmt;
+  if(!TMODES[P.tmode])P.tmode='none';if(!['none','solid'].includes(P.tfill))P.tfill='solid';
+  ['tamt','tblur','tfrost','tdisp'].forEach(k=>{if(!Number.isFinite(P[k]))P[k]=DEF[k]});
   if(!READ_FONTS[P.rfont])P.rfont=DEF.rfont;
   if(!RMOTION[P.rmo])P.rmo='none';if(!(Math.abs(P.tls)<=1))P.tls=0;if(!['inter','title'].includes(P.bodyF))P.bodyF='inter';
   /* old saves had four copy fields: fold them into Description */
@@ -376,9 +383,10 @@ void main(){
  r=clamp((r-.5)*uP.w+.5,0.,1.);
  o=vec4(vec3(mix(v,r,uAmt)),1.);}`,
 blend:`void main(){o=vec4(vec3(mix(L(vUv),texture(uPrev,vUv).r,uAmt)),1.);}`,
-finish:`uniform vec3 uInk[4];uniform int uN,uMap,uInv;uniform float uCut,uCyc;
-void main(){
- float v=texture(uTex,vUv).r;if(uInv==1)v=1.-v;
+finish:`uniform vec3 uInk[4];uniform int uN,uMap,uInv,uTM,uGN;uniform float uCut,uCyc,uTA,uTB,uTF,uTD;uniform sampler2D uMask;
+/* field value -> ink colour + coverage; v is already mask-adjusted */
+vec4 shadeV(float v){
+ if(uInv==1)v=1.-v;
  float a=smoothstep(uCut,uCut+.012,v);
  float t=clamp((v-uCut)/(1.-uCut+1e-4),0.,1.);
  if(uCyc!=0.)t=fract(t+uT*uCyc);
@@ -386,7 +394,36 @@ void main(){
  if(uMap==2||uN==1)c=uInk[uN-1];
  else if(uMap==0){int i=int(min(floor(t*float(uN)),float(uN-1)));c=uInk[i];}
  else{float x=t*float(uN-1);int i=int(min(floor(x),float(uN-2)));c=mix(uInk[i],uInk[i+1],clamp(x-float(i),0.,1.));}
- o=vec4(c*a,a);}`,
+ return vec4(c,a);}
+float MK(vec2 uv,float l){return textureLod(uMask,uv,l).a;}
+void main(){
+ vec2 uv=vUv;float m=MK(uv,0.);float A=uTA;
+ if(uTM==6&&m>.5){float c=(4.+A*28.)/max(uRes.y,1.)*uRes.y/1600.;vec2 px=c*vec2(uRes.y/uRes.x,1.);uv=(floor(uv/px)+.5)*px;}
+ vec2 d=vec2(0.);float rim=0.;float mb=0.;
+ if(uTM==7||uTM==8){
+  float lod=(uTM==7?3.5:3.)+uTB*.5;mb=MK(uv,lod);vec2 e=vec2(exp2(lod)*1.5)/uRes;
+  vec2 gr=vec2(MK(uv+vec2(e.x,0.),lod)-MK(uv-vec2(e.x,0.),lod),MK(uv+vec2(0.,e.y),lod)-MK(uv-vec2(0.,e.y),lod));
+  if(uTM==7){float G=.45+.55*A;uv=(uv-.5)*(1.-mb*(.08+G*.3))+.5+gr*(.02+G*.1);}
+  else{rim=(1.-smoothstep(.5,.97,mb))*smoothstep(.02,.2,m);uv=(uv-.5)*(1.-m*(.05+.08*A))+.5-gr*rim*(.04+.08*A);d=gr*rim*uTD*.012;}
+ }
+ /* one sample site, loop bound is a uniform: dispersion (3 channels) and frost (disc taps) share it */
+ vec4 acc=vec4(0.);vec3 ch=vec3(0.);float fr=uTF*m*.018;
+ for(int i=0;i<uGN;i++){
+  float fi=float(i);vec2 q=uv+d*(fi-1.);
+  if(fr>0.){float an=fi*2.39996+uT*6.2832;q+=vec2(cos(an),sin(an))*fr*sqrt((fi+.5)/float(uGN))*vec2(uRes.y/uRes.x,1.);}
+  float v=texture(uTex,q).r;
+  if(uTM==1)v*=1.-m*A;
+  else if(uTM==2)v*=mix(1.,m,.4+.6*A);
+  else if(uTM==5)v=mix(v,1.-v,m*A);
+  vec4 s=shadeV(v);
+  if(uTM==3)s.rgb*=1.-m*(.35+.5*A);
+  else if(uTM==4)s.a*=1.-(1.-m)*(.3+.6*A);
+  acc+=s;ch+=vec3(i==0?s.r:0.,i==1?s.g:0.,i==2?s.b:0.);
+ }
+ acc/=float(uGN);
+ vec3 c=acc.rgb;if(uTM==8&&uGN==3&&uTD>0.)c=mix(acc.rgb,ch,min(1.,rim*3.));
+ if(uTF>0.&&m>0.)c=mix(c,vec3(1.),uTF*m*.12);
+ o=vec4(c*acc.a,acc.a);}`,
 };
 const PROGS={};
 function compile(type,srcTxt){const s=gl.createShader(type);gl.shaderSource(s,srcTxt);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){console.error(gl.getShaderInfoLog(s),srcTxt);throw new Error('shader')}return s}
@@ -405,10 +442,10 @@ function mkTarget(w,h){const t=mkTex();gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,
   const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
   gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);return {t,f,w,h}}
 function freeTarget(x){if(!x)return;gl.deleteTexture(x.t);gl.deleteFramebuffer(x.f)}
-let srcTex=null,sortTex=null,TG=[],FB=[null,null,null,null],SORT=null,sortBuf=null;
+let maskTex=null,srcTex=null,sortTex=null,TG=[],FB=[null,null,null,null],SORT=null,sortBuf=null;
 function resizeGL(w,h){
   if(!gl)return;
-  if(!srcTex){srcTex=mkTex();sortTex=mkTex()}
+  if(!srcTex){srcTex=mkTex();sortTex=mkTex();maskTex=mkTex();gl.bindTexture(gl.TEXTURE_2D,maskTex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
   TG.forEach(freeTarget);TG=[mkTarget(w,h),mkTarget(w,h)];
   FB.forEach(x=>{if(x){freeTarget(x.r);freeTarget(x.w)}});FB=[null,null,null,null];
   freeTarget(SORT);SORT=null;
@@ -472,7 +509,15 @@ function renderBroken(ph,dt){
     else{const o=nextT();run(s.type,cur,o,u);cur=o.t}
   });
   const n=clamp(P.nInk|0,1,4),ink=[];for(let i=0;i<4;i++)ink.push(...hex2rgb(P.inks[i]||'#000'));
-  run('finish',cur,null,{extra:pr=>{gl.uniform3fv(loc(pr,'uInk'),ink);gl.uniform1i(loc(pr,'uN'),n);
+  /* the readable title (big text canvas) is the mask for the Text × background modes */
+  const tm=Object.keys(TMODES).indexOf(P.tmode),glass=GLASS_K.includes(P.tmode);
+  gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,maskTex);
+  if(tm>0){gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,dcv);gl.generateMipmap(gl.TEXTURE_2D)}
+  else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4)),gl.generateMipmap(gl.TEXTURE_2D);
+  gl.activeTexture(gl.TEXTURE0);
+  run('finish',cur,null,{extra:pr=>{gl.uniform1i(loc(pr,'uMask'),2);gl.uniform1i(loc(pr,'uTM'),Math.max(0,tm));
+    gl.uniform1i(loc(pr,'uGN'),P.tmode==='lglass'||(glass&&P.tfrost>0)?3:1);gl.uniform1f(loc(pr,'uTA'),P.tamt);gl.uniform1f(loc(pr,'uTB'),P.tblur);
+    gl.uniform1f(loc(pr,'uTF'),glass?P.tfrost:0);gl.uniform1f(loc(pr,'uTD'),P.tmode==='lglass'?P.tdisp:0);gl.uniform3fv(loc(pr,'uInk'),ink);gl.uniform1i(loc(pr,'uN'),n);
     gl.uniform1i(loc(pr,'uMap'),P.map==='steps'?0:P.map==='smooth'?1:2);gl.uniform1i(loc(pr,'uInv'),P.inv?1:0);
     gl.uniform1f(loc(pr,'uCut'),P.cut);gl.uniform1f(loc(pr,'uCyc'),P.cyc)}});
 }
@@ -791,9 +836,11 @@ function drawItem(c,it){
   });
   c.restore();
 }
-function drawReadable(c,W,H,ph){
+/* lays the copy out and draws the big text into dcv (also the Text × background mask); returns what drawReadable composites */
+function prepReadable(W,H,ph){
   const G=grid(W,H,ph);STEP=P.stairs*(G.cw+G.g);BODY_FAM=P.bodyF==='title'?DFAM():'"Inter"';
-  if(P.tshow===false)return; /* Copy checkbox off: hide the readable layer (the broken layer keeps its title source) */
+  dctx.setTransform(1,0,0,1,0,0);dctx.clearRect(0,0,W,H);
+  if(P.tshow===false)return {G,items:[]}; /* Copy checkbox off: hide the readable layer (the broken layer keeps its title source) */
   /* Title + Description; description lines map onto the template roles, extra lines stack in the last slot */
   const D=applyCase(P.desc||'',P.rcase).split('\n').map(x=>x.trim()).filter(Boolean);
   const T={title:applyCase(P.title||'',P.rcase),D,sub:D[0]||'',date:D[1]||'',place:D[2]||'',credit:D.slice(3).join('\n')};
@@ -801,9 +848,14 @@ function drawReadable(c,W,H,ph){
   if(P.rmo==='step'){const keys=Object.keys(TEMPLATES),st=Math.floor(ph*Math.max(2,P.rmoSpd*3));name=keys[(keys.indexOf(P.tpl)+st)%keys.length]}
   const items=tplItems(name,G,T);animItems(items,G,ph);
   /* display (big) text goes through its own canvas so variable-font axes never touch the small text */
-  dctx.setTransform(1,0,0,1,0,0);dctx.clearRect(0,0,W,H);
   items.forEach(it=>{if(it.big)drawItem(dctx,it)});
-  c.save();c.globalCompositeOperation=P.rblend;items.forEach(it=>{if(!it.big)drawItem(c,it)});c.drawImage(dcv,0,0);c.restore();
+  return {G,items};
+}
+function drawReadable(c,W,H,ph,pre){
+  const {G,items}=pre||prepReadable(W,H,ph);STEP=P.stairs*(G.cw+G.g);BODY_FAM=P.bodyF==='title'?DFAM():'"Inter"';
+  if(P.tshow===false)return;
+  /* Text fill None: the title exists only as a disturbance in the background */
+  c.save();c.globalCompositeOperation=P.rblend;items.forEach(it=>{if(!it.big)drawItem(c,it)});if(P.tfill!=='none'||P.tmode==='none')c.drawImage(dcv,0,0);c.restore();
   if(P.grid&&!exporting){c.save();c.globalAlpha=.5;c.strokeStyle='#ff2bd6';c.lineWidth=Math.max(1,G.u*.8);
     for(let i=0;i<G.cols;i++)c.strokeRect(G.x(i),G.m,G.cw,H-2*G.m);
     for(let j=0;j<G.rows;j++){c.beginPath();c.moveTo(G.m,G.y(j));c.lineTo(W-G.m,G.y(j));c.stroke()}c.restore()}
@@ -815,8 +867,9 @@ function render(ph,dt){
   drawSource(sctx,RW,RH,ph);
   ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   ctx.fillStyle=P.bg;ctx.fillRect(0,0,RW,RH);
+  const pre=prepReadable(RW,RH,ph);
   if(gl){renderBroken(ph,dt);ctx.globalCompositeOperation=P.bblend;ctx.drawImage(glc,0,0);ctx.globalCompositeOperation='source-over'}
-  drawReadable(ctx,RW,RH,ph);
+  drawReadable(ctx,RW,RH,ph,pre);
 }
 let clock=0,playing=true,last=performance.now(),dirty=true;
 const phase=()=>{const L=P.loop;return (((clock%L)+L)%L)/L};
@@ -896,7 +949,18 @@ function randColors(){
     P.txt=dark?'#f4f4f4':(R()<.6?'#111111':hsl((h+180)%360,ri(70,100),ri(18,30)));P.acc=P.inks[0]}
   P.map=pick(['steps','steps','smooth','single']);P.cyc=R()<.2?pick([-1,1,2]):0;P.inv=R()<.1;
 }
-function randAll(){randLayout();randRMotion();randSource();randEffects();randColors();P.cut=+rf(.04,.3).toFixed(2)}
+function randAll(){randLayout();randRMotion();randSource();randEffects();randColors();randText();P.cut=+rf(.04,.3).toFixed(2);fixText()}
+function randText(){
+  const w={none:3,outside:2,inside:1,dark:2,pale:1.5,invert:1,pixel:.8,displace:1,lglass:1},tot=Object.values(w).reduce((a,b)=>a+b);
+  let r=R()*tot;P.tmode=Object.keys(w).find(k=>(r-=w[k])<0)||'none';
+  P.tamt=+rf(.3,1).toFixed(2);P.tblur=R()<.2?Math.floor(rf(1,4)):0;P.tdisp=+rf(.4,1.1).toFixed(2);
+  P.tfrost=GLASS_K.includes(P.tmode)&&R()<.4?+rf(.2,.7).toFixed(2):0;
+  P.tfill=['none','displace'].includes(P.tmode)?'solid':(R()<.55?'none':'solid');fixText()}
+/* readability rules: a solid title would hide "only in letters"; a small title can't carry fill None */
+function fixText(){
+  if(P.tmode==='none'||P.tmode==='displace')P.tfill='solid';
+  if(P.tmode==='inside')P.tfill='none';
+  if(P.tfill==='none'&&typeof SMALL_TPL!=='undefined'&&SMALL_TPL.includes(P.tpl)){P.tfill='solid';if(P.tmode==='inside')P.tmode='dark'}}
 
 /* ================= UI ================= */
 const panel=$('#panel');
@@ -1067,6 +1131,13 @@ function buildUI(){
 
   d=sec('rmo','Layout motion',{dice:randRMotion});
   cSel(d,P,'rmo',RMOTION,'Motion');cRange(d,P,'rmoAmt',0,1,.01,'Amount');cRange(d,P,'rmoSpd',1,6,1,'Cycles');
+
+  d=sec('tx','Text × background',{dice:()=>{randText();fixText()},tag:P.tmode==='none'?'':TMODES[P.tmode]});
+  cSel(d,P,'tmode',TMODES,'Interaction',()=>{fixText();buildUI()});
+  if(GLASS_K.includes(P.tmode)){cRange(d,P,'tfrost',0,1,.01,'Frosty');if(P.tmode==='lglass')cRange(d,P,'tdisp',0,1.5,.01,'Dispersion')}
+  if(P.tmode!=='none')cRange(d,P,'tamt',0,1,.01,'Amount');
+  if(GLASS_K.includes(P.tmode))cRange(d,P,'tblur',0,5,.5,P.tmode==='lglass'?'Rim width':'Soften');
+  if(P.tmode!=='none')cSel(d,P,'tfill',[['none','None — background only'],['solid','Solid color']],'Text fill',buildUI);
 
   d=sec('src','Background sources',{dice:randSource});
   cText(d,P,'bsrc','Text',2);d.lastChild.querySelector('textarea').placeholder='Empty = title';
@@ -1486,7 +1557,8 @@ async function exportMP4(){
 }
 
 /* ================= wiring ================= */
-const doAll=()=>{randAll();changed();buildUI()},doFx=()=>{randEffects();changed();buildUI()},doLay=()=>{randLayout();changed();buildUI()},doCol=()=>{randColors();changed();buildUI()};
+const doAll=()=>{randAll();changed();buildUI()},doFx=()=>{randEffects();changed();buildUI()},doLay=()=>{randLayout();changed();buildUI()},doCol=()=>{randColors();changed();buildUI()},doTxt=()=>{randText();changed();buildUI()};
+$('#bTxt').onclick=doTxt;
 $('#bAll').onclick=doAll;$('#bFx').onclick=doFx;$('#bLay').onclick=doLay;$('#bCol').onclick=doCol;
 $('#bPng').onclick=exportPNG;$('#bMp4').onclick=exportMP4;
 $('#bWall').onclick=()=>{setWall(!P.wall);changed();buildUI()};
@@ -1498,7 +1570,7 @@ $('#scrub').oninput=e=>{setPlay(false);clock=e.target.value/1000*P.loop;dirty=tr
 window.addEventListener('keydown',e=>{
   if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
   const k=e.key.toLowerCase();
-  if(k==='r'){doAll();if(P.wall){makeWallSet();buildUI()}}else if(k==='e')doFx();else if(k==='l')doLay();else if(k==='c')doCol();
+  if(k==='r'){doAll();if(P.wall){makeWallSet();buildUI()}}else if(k==='e')doFx();else if(k==='l')doLay();else if(k==='c')doCol();else if(k==='t')doTxt();
   else if(k===' '){e.preventDefault();setPlay(!playing)}
   else if(k===']')stepPreset(1);else if(k==='[')stepPreset(-1);
   else if(k==='v'){setWall(!P.wall);changed();buildUI()}
