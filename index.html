@@ -45,10 +45,7 @@ p{margin:6px 0 0;color:var(--mu)}
 </head>
 <body>
 <header>
-  <h1 class="tabs" role="tablist">
-    <button class="tab" role="tab" data-tab="0">Poster<br><span>Labs</span></button>
-    <button class="tab" role="tab" data-tab="1">Typog<br><span>raphy</span></button>
-  </h1>
+  <h1 class="tabs"><span class="tab on">Poster<br><span>Labs</span></span></h1>
   <div class="meta" id="meta"></div>
 </header>
 <main id="groups"></main>
@@ -76,11 +73,6 @@ const GROUPS=[
   ['shape','Shape Lab','Shape-Lab/shape-lab.html','Shapes are the hero: a packed group of forms (discs, striped bodies, tubes, blobs, cut-outs, fluffy balls, jelly, pixels) moves within itself, swapping places, flipping, swelling; small text in rings across the sheet, in rows along the contour (smooth or angular) or in lines; title words inside the group; Random is completely free.'],
   ['noise','Noise Lab','Noise-Lab/noise-lab.html','Digital noise and code glitch: up to three sources (pixel columns, macroblocks, teletext, data streams, code, windows, frames, your own image…) and up to four glitch steps in order (line tearing, macroblocks, pixel sort, datamosh, RGB, bit crush…); the title can be torn along with the noise; Random is free.'],
 ]],
- ['Typography','Tools for type: kinetics, patterns, variable axis specimens.',[
-  ['type','Type Lab','Type-Lab/type-lab.html','Kinetics and posters for any typeface: load a file, pick a preset, export.'],
-  ['patterns','Type Patterns','Type-Patterns/index.html','Type patterns: ornaments made of letters, 1–3 colour fills, outline, looped animation.'],
-  ['field','Type Field','Type%20Field%209/Type%20Field.html','Variable font specimens: 18 presets (waves, ripple, checkerboard, glyph anatomy), load your own font.','wide'],
-]],
 ];
 const N=4, root=document.getElementById('groups');
 for(const [title,sub,labs] of GROUPS){
@@ -99,16 +91,7 @@ for(const [title,sub,labs] of GROUPS){
   }
   root.appendChild(sec);
 }
-/* tabs: Poster Labs / Typography; the choice is kept in the URL hash */
-const secs=[...root.children], tabs=[...document.querySelectorAll('.tab')];
-function show(i){
-  tabs.forEach((t,k)=>{t.classList.toggle('on',k===i);t.setAttribute('aria-selected',k===i)});
-  secs.forEach((x,k)=>x.hidden=k!==i);
-  document.getElementById('meta').textContent=GROUPS[i][1];
-  history.replaceState(null,'',i?'#typography':'#labs');
-}
-tabs.forEach((t,k)=>t.onclick=()=>show(k));
-show(location.hash==='#typography'?1:0);
+document.getElementById('meta').textContent=GROUPS[0][1];
 </script>
 </body>
 </html>
