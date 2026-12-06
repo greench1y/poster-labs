@@ -548,8 +548,12 @@ async function loadLib(){try{LIB=(await idbReq('readonly',s=>s.getAll())).sort((
   const ok=id=>DEMOS[id]||LIB.some(q=>q.id===id);
   if(!ok(P.photoA))P.photoA='face';if(P.photoB&&!ok(P.photoB))P.photoB='';
   photoFor(P.photoA);if(P.photoB)photoFor(P.photoB);buildUI();dirty=true}
-/* one file → Photo A (a previous own photo in A moves to B if B is empty); two or more → A and B, cut and mixed */
+/* one file → Photo A (old own photos are cleared, B keeps only a demo); two or more → A and B, cut and mixed */
+/* a new upload replaces the photos loaded before: old ones leave the library (and IndexedDB) so they never mix back in */
+async function dropPhotos(old){for(const it of old){try{await idbReq('readwrite',s=>s.delete(it.id))}catch(e){}
+  if(PHOTOS[it.id]){if(PHOTOS[it.id].tex)gl.deleteTexture(PHOTOS[it.id].tex);delete PHOTOS[it.id]}const i=LIB.indexOf(it);if(i>=0)LIB.splice(i,1)}}
 async function addPhotos(files){
+  const old=LIB.slice();
   const ids=[];
   for(const f of files){if(!f||!/^image\//.test(f.type))continue;
     try{const bm=await createImageBitmap(f),k=Math.min(1,MAXSIDE/Math.max(bm.width,bm.height));
@@ -560,8 +564,9 @@ async function addPhotos(files){
       LIB.push(it);PHOTOS[id]={cv:c,tex:mkTex(c),w:c.width,h:c.height};ids.push(id)}
     catch(e){alert('Could not read '+(f.name||'image')+': '+(e&&e.message||e))}}
   if(!ids.length)return;
+  await dropPhotos(old);
   if(ids.length>=2){P.photoA=ids[0];P.photoB=ids[1];if(P.mix==='a'||P.mix==='b')P.mix='alt';toast('Two photos: A and B are mixed')}
-  else{if(!P.photoB&&!DEMOS[P.photoA]){P.photoB=P.photoA;if(P.mix==='a'||P.mix==='b')P.mix='alt'}P.photoA=ids[0];toast(P.photoB?'Photo A loaded · B = previous photo':'Photo A loaded')}
+  else{if(P.photoB&&!DEMOS[P.photoB])P.photoB='';P.photoA=ids[0];toast(P.photoB?'Photo A loaded':'Photo A loaded · old photos cleared')}
   changed();buildUI();
 }
 async function removePhoto(id){

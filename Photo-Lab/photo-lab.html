@@ -707,7 +707,11 @@ async function loadLib(){try{LIB=(await idbReq('readonly',s=>s.getAll())).sort((
   if(P.photo!=='demo'&&!LIB.some(q=>q.id===P.photo))P.photo=LIB.length?LIB[LIB.length-1].id:'demo';
   photoFor(P.photo);buildUI();dirty=true}
 /* files → downscaled JPEG in the library; the last one becomes the current photo */
+/* a new upload replaces the photos loaded before: old ones leave the library (and IndexedDB) so they never mix back in */
+async function dropPhotos(old){for(const it of old){try{await idbReq('readwrite',s=>s.delete(it.id))}catch(e){}
+  if(PHOTOS[it.id]){if(PHOTOS[it.id].tex)gl.deleteTexture(PHOTOS[it.id].tex);delete PHOTOS[it.id]}const i=LIB.indexOf(it);if(i>=0)LIB.splice(i,1)}}
 async function addPhotos(files){
+  const old=LIB.slice();
   let last=null;
   for(const f of files){if(!f||!/^image\//.test(f.type))continue;
     try{const bm=await createImageBitmap(f),k=Math.min(1,MAXSIDE/Math.max(bm.width,bm.height));
@@ -717,7 +721,7 @@ async function addPhotos(files){
       try{await idbReq('readwrite',s=>s.put(it))}catch(e){console.warn('photo not stored',e)}
       LIB.push(it);PHOTOS[id]={cv:c,tex:mkTex(c),w:c.width,h:c.height};last=id}
     catch(e){alert('Could not read '+(f.name||'image')+': '+(e&&e.message||e))}}
-  if(last){P.photo=last;changed();buildUI();toast(files.length>1?files.length+' photos loaded':'Photo loaded')}
+  if(last){await dropPhotos(old);P.photo=last;changed();buildUI();toast(files.length>1?files.length+' photos loaded':'Photo loaded')}
 }
 async function removePhoto(id){
   if(id==='demo')return;try{await idbReq('readwrite',s=>s.delete(id))}catch(e){}

@@ -586,7 +586,11 @@ const photoName=id=>DEMOS[id]||(LIB.find(q=>q.id===id)||{}).name||'—';
 async function loadLib(){try{LIB=(await idbReq('readonly',s=>s.getAll())).sort((a,b)=>a.t-b.t)}catch(e){LIB=[]}
   if(!DEMOS[P.photo]&&!LIB.some(q=>q.id===P.photo))P.photo='face';
   photoFor(P.photo);buildUI();dirty=true}
+/* a new upload replaces the photos loaded before: old ones leave the library (and IndexedDB) so they never mix back in */
+async function dropPhotos(old){for(const it of old){try{await idbReq('readwrite',s=>s.delete(it.id))}catch(e){}
+  if(PHOTOS[it.id]){if(PHOTOS[it.id].tex)gl.deleteTexture(PHOTOS[it.id].tex);delete PHOTOS[it.id]}const i=LIB.indexOf(it);if(i>=0)LIB.splice(i,1)}}
 async function addPhotos(files){
+  const old=LIB.slice();
   let id=null;
   for(const f of files){if(!f||!/^image\//.test(f.type))continue;
     try{const bm=await createImageBitmap(f),k=Math.min(1,MAXSIDE/Math.max(bm.width,bm.height));
@@ -597,6 +601,7 @@ async function addPhotos(files){
       LIB.push(it);PHOTOS[id]={cv:c,tex:mkTex(c),w:c.width,h:c.height}}
     catch(e){alert('Could not read '+(f.name||'image')+': '+(e&&e.message||e))}}
   if(!id)return;
+  await dropPhotos(old);
   P.photo=id;const uses=P.sc.some(L=>L.on&&L.ink==='picture');if(!uses)P.bg='photo';
   toast(uses?'Picture loaded · the scribbles take colors from it':'Picture loaded on the ground');changed();buildUI();
 }
