@@ -205,7 +205,7 @@ const DEF={tfrost:0,tdisp:.7,
  tpl:'orbit',rfont:'Space Grotesk',tw:500,tls:0,bodyF:'inter',tstyle:'Grotesk',tspan:1,body:14,mid:2.4,lead:1.15,cols:8,rows:12,margin:38,gutter:12,stairs:0,rcase:'none',rcol:'text',band:false,plate:'acc',rblend:'source-over',grid:false,
  psz:1,pgap:.8,psm:.6,pfill:.9,pdsz:.5,prep:false,pstart:0,psep:'  ·  ',
  rax:{},
- ring:'sheet',rings:3,rsz:1.2,rgap:1,rflip:true,rsrc:'all',ovl:.6,facets:6,
+ ring:'sheet',rings:3,rsz:1.2,rgap:1,rflip:true,rsrc:'all',tmove:false,ovl:.6,facets:6,
  epos:'split',esrc:'desc',efont:'body',ewt:500,esz:13,ecase:'upper',ecol:-1,eseed:7,
  tshow:true,tmode:'none',tamt:.6,tblur:0,tfill:'solid',tsrc:'big',
  kitA:'discs',kitB:'none',mixB:.35,n:22,svar:.6,spread:.95,aspect:1,tilt:0,overlap:.04,sseed:7,
@@ -1186,7 +1186,7 @@ function contourItems(name,G,T,cl,it){
 function drawPathItem(c,it){const p=it.path,fam=it.big?DFAM():BODY_FAM,wt=it.big?axWeight(P.rfont,P.rax,it.wt):it.wt;
   c.save();c.font=`${wt} ${it.sz}px ${fam}`;if(HAS_LS)c.letterSpacing='0px';c.textAlign='center';c.textBaseline='alphabetic';c.fillStyle=it.col||colorOf(P.rcol);
   const ls=(it.ls||0)*it.sz,cap=it.sz*CAP,sm=Math.max(2,it.sz*.35);let acc=0;
-  for(const ch of it.s){const w=c.measureText(ch).width+ls,sc=it.flip?it.s0-acc-w/2:it.s0+acc+w/2;acc+=w;
+  for(const ch of it.s){const w=(c.measureText(ch).width+ls)*(it.k||1),sc=it.flip?it.s0-acc-w/2:it.s0+acc+w/2;acc+=w;
     if(ch===' ')continue;if(!p.closed&&(sc<0||sc>p.L))continue;
     const q=pathAt(p,sc,sm);let ang=Math.atan2(q.ty,q.tx),x=q.x,y=q.y;if(it.flip){ang+=Math.PI;x+=q.ty*cap;y-=q.tx*cap}
     const ca=Math.cos(ang),sa=Math.sin(ang);c.setTransform(ca,sa,-sa,ca,x,y);c.fillText(ch,0,0)}
@@ -1261,7 +1261,7 @@ function sheetRings(inset){
 function drawRun(c,it,ph){
   c.save();c.translate(it.x,it.y);c.rotate(it.rot);c.font=ringFont(it.sz);c.textBaseline='alphabetic';c.textAlign='left';
   if(HAS_LS)c.letterSpacing=(P.tls*it.sz)+'px';
-  const w=c.measureText(it.s).width||1,off=frc(it.off/w)*w;
+  const w=c.measureText(it.s).width||1,off=frc((it.off+travel(w,it.sz,it.ri%2&&P.rflip?-1:1,ph))/w)*w;
   c.beginPath();c.rect(0,-it.sz*.4,it.len,it.sz*1.5);c.clip();
   for(let x=-off;x<it.len;x+=w)c.fillText(it.s,x,it.sz*CAP);
   c.restore()}
@@ -1271,8 +1271,16 @@ function outlineRings(cl){
   if(!str.trim())return out;
   const fb=P.ring==='facets'?facetBase(cl,RW,RH,P.pgap*S,P.psm,clamp(P.facets|0,3,12)):null;
   for(let r=0;r<P.rings;r++){const gap=P.pgap*S+r*sz0*(CAP+P.rgap),path=fb?facetPath(fb,r*sz0*(CAP+P.rgap),(q=>[q,q,RW-q,RH-q])(m+sz0+(P.rings-1-r)*sz0*(CAP+P.rgap))):contourOf(cl,RW,RH,gap,P.psm),L=path.L,n=Math.max(1,Math.round(L/(w1*sz0))),sz=L/(n*w1);
-    out.push({k:'title',path,s:str.repeat(n),sz,wt:P.tw,big:true,ls:P.tls,s0:path.sTop+r*sz*7,flip:false,unit:L/n,dir:r%2&&P.rflip?-1:1})}
+    out.push({k:'title',path,s:str.repeat(n),rep:str,sz,wt:P.tw,big:true,ls:P.tls,s0:path.sTop+r*sz*7,flip:false,unit:L/n,dir:r%2&&P.rflip?-1:1})}
   return out}
+/* Text travel: rings and rows may creep along their contour, slowly enough to read. The copy moves exactly one repeat per loop
+   (so the loop is seamless); a repeat too long for that at a readable speed stays still */
+const TRAVEL_MAX=7; /* letter sizes per second */
+const canTravel=(unit,sz)=>unit/sz/Math.max(.5,P.loop)<=TRAVEL_MAX;
+const travelOK=L=>[...L.O.map(it=>[it.unit,it.sz]),...L.R.map(it=>{mctx.font=ringFont(it.sz);if(HAS_LS)mctx.letterSpacing=(P.tls*it.sz)+'px';return [mctx.measureText(it.s).width,it.sz]})].some(([u,z])=>canTravel(u,z));
+/* the advance of one repeat exactly as drawPathItem lays the letters, so a shift by it lands every letter on the next one's place */
+function repAdv(c,it){c.save();c.font=`${axWeight(P.rfont,P.rax,it.wt)} ${it.sz}px ${DFAM()}`;if(HAS_LS)c.letterSpacing='0px';const ls=(it.ls||0)*it.sz;let a=0;for(const ch of it.rep)a+=c.measureText(ch).width+ls;c.restore();return a}
+function travel(unit,sz,dir,ph){return P.tmove&&canTravel(unit,sz)?unit*ph*(dir||1):0}
 /* lays out both parts, fits the cluster into the room they leave */
 let LAY=null;
 function layoutText(W,H,ph){
@@ -1290,7 +1298,7 @@ function layoutText(W,H,ph){
 }
 function drawText(c,L,ph){if(!P.tshow)return;
   c.save();c.fillStyle=colorOf(P.rcol);L.R.forEach(it=>drawRun(c,it,ph));c.restore();
-  L.O.forEach(it=>drawPathItem(c,it));drawLines(c,L.E,ph)}
+  L.O.forEach(it=>drawPathItem(c,Object.assign({},it,{k:it.unit/repAdv(c,it),s0:it.s0-travel(it.unit,it.sz,it.dir,ph)}))); /* k: the repeats close up exactly round the outline */drawLines(c,L.E,ph)}
 const hasText=L=>P.tshow&&(L.R.length||L.O.length||L.E.rows.length);
 function drawOverlay(c,L){if(!P.grid||exporting)return;
   c.save();c.globalAlpha=.6;c.strokeStyle='#00b7ff';c.lineWidth=Math.max(1,RH/800);const b=L.box;c.strokeRect(b[0],b[1],b[2]-b[0],b[3]-b[1]);c.restore()}
@@ -1357,7 +1365,7 @@ function randLayout(){
   const st=pick(FONT_STYLES.flatMap(f=>Array(f[2]).fill(f))),o=st[1]();if(USERF[P.rfont])delete o.rfont;if(o.rfont&&o.rfont!==P.rfont)P.rax={};Object.assign(P,o);P.tstyle=st[0];
   if(P.tw>700&&R()<.6)P.tw=pick([400,500,700]); /* small text: lighter on the whole */
   P.tls=t2(rf(0,.08));P.body=ri(11,16);P.margin=ri(16,44);
-  P.rings=P.ring==='sheet'?pick([1,1,1,2,2,3]):pick([1,1,2]);P.rsz=f2(rf(.8,1.3));P.rgap=f2(rf(.6,1.4));P.rflip=R()<.75;
+  P.rings=P.ring==='sheet'?pick([1,2,2,3,3,4]):pick([1,2,2,3]); /* several rows look better than one */P.rsz=f2(rf(.8,1.3));P.rgap=f2(rf(.6,1.4));P.rflip=R()<.75;P.tmove=R()<.5;
   P.rsrc=wpick({all:3,title:1.5,desc:.6});P.psep=pick(SEPS)[0];
   P.pgap=f2(R()<.25?rf(-1.2,0):rf(.2,1.6));P.psm=f2(rf(.3,1.1));
   P.ovl=f2(rf(.8,1.2));
@@ -1405,6 +1413,7 @@ function fixText(){
 function randAll(){
   P.seed=ri(1,99999);randColors();randLayout();randShapes();randSMotion();randText();randBg();randFinish();
   fixText();
+  if(P.tmove&&!travelOK(layoutText(RW,RH,0)))P.tmove=false; /* Random never leaves a 'travels' switch on text too long to move */
 }
 
 /* ================= UI ================= */
@@ -1562,6 +1571,9 @@ function buildUI(){
     cRange(d,P,'rsz',.5,3,.01,'Size');cRange(d,P,'rgap',.3,2.5,.01,'Row gap');
     if(P.ring==='sheet')cChk(d,P,'rflip','Flip every other ring');
     cSel(d,P,'psep',SEPS,'Separator');
+    cChk(d,P,'tmove','Text travels slowly',buildUI);
+    if(P.tmove&&LAY&&!travelOK(LAY))
+      d.append(el('div',{className:'hint',textContent:'The copy is too long to travel at a readable speed in this loop: lengthen the loop (Export) or shorten the text.'}));
     if(P.ring==='facets')cRange(d,P,'facets',3,10,1,'Corners');
     if(P.ring==='outline'||P.ring==='facets'){cRange(d,P,'pgap',-3,4,.05,'Gap to shapes');cRange(d,P,'psm',0,1.6,.01,'Outline smoothing')}
   }
@@ -1573,7 +1585,7 @@ function buildUI(){
   cSel(d,P,'rcol',[['text','Text color'],['acc','Accent'],['ink1','Color 2'],['bg','Color 1']],'Color');
   if(P.ring==='sheet'||P.ring==='lines')cRange(d,P,'ovl',0,1.3,.01,'Overlap');
   cChk(d,P,'grid','Show free box');
-  d.append(el('div',{className:'hint',textContent:'One layout at a time. Rings: the copy repeats round the sheet; Rows round the shapes: it follows the outline of the cluster, smooth or angular (straight sides, as in the Fukuoka poster); Lines: rows of words at the top and the foot (set in the Lines group). The text stands still; the shapes move. The shapes always lie on top of the text; Overlap lets them reach further over it.'}));
+  d.append(el('div',{className:'hint',textContent:'One layout at a time. Rings: the copy repeats round the sheet; Rows round the shapes: it follows the outline of the cluster, smooth or angular (straight sides, as in the Fukuoka poster); Lines: rows of words at the top and the foot (set in the Lines group). The text stands still or, with Text travels, creeps along its contour by one repeat per loop, slow enough to read; the shapes always move. The shapes always lie on top of the text; Overlap lets them reach further over it.'}));
 
   if(P.ring==='lines'){
   d=sec('edge','Lines',{dice:()=>{randEdge();fixText()},tag:{split:'Top + bottom',top:'Top',bottom:'Bottom'}[P.epos]});
