@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -54,32 +54,32 @@ p{margin:6px 0 0;color:var(--mu)}
 <main id="groups"></main>
 <script>
 const GROUPS=[
- ['Постерные лабы','Текст + генеративный слой. Превью — случайные постеры.',[
-  ['layer','Layer Lab','Layer-Lab/layer-lab.html','Два слоя текста: читаемый швейцарский и сломанный, прогнанный через эффекты до нечитаемости.'],
-  ['geo','Geo Lab','Geo-Lab/geo-lab.html','Текст + анимированный геометрический паттерн: полосы, сдвиги, квадродеревья, кольца, плетёнка.'],
-  ['line','Line Lab','Line-Lab/line-lab.html','Текст + поле линий: веера, string art, оп-арт волны, туннели, перспективные сетки.'],
-  ['stroke','Stroke Lab','Stroke-Lab/stroke-lab.html','Текст + поле коротких штрихов: тире, вращающиеся бруски, кресты, потоки, оверпринт.'],
-  ['grid','Grid Lab','Grid-Lab/grid-lab.html','Текст + сетка из экземпляров фигур: квадродерево, зоны, глифы, мозаика.'],
-  ['gradient','Gradient Lab','Gradient-Lab/gradient-lab.html','Текст + формы с градиентной заливкой: пилюли, арки, веера, трубки, щупальца, градиентные буквы.'],
-  ['carpet','Carpet Lab','Carpet-Lab/carpet-lab.html','Симметричный ковёр с ворсом: поле, медальон, бордюр; заголовок вплетён в узор.'],
-  ['creature','Creature Lab','Creature-Lab/creature-lab.html','Существо из фигур в центре листа, текст по краям. 9 скинов × 8 тел.'],
-  ['typewriter','Typewriter Lab','Typewriter-Lab/typewriter-lab.html','Весь постер набран на моноширинной сетке: большие буквы и картинки собраны из маленьких знаков.'],
-  ['photo','Photo Lab','Photo-Lab/photo-lab.html','Фото + цепочка фотоэффектов (полосы, плитки, смаз, кольца, осколки) и швейцарский текст.'],
-  ['ribbon','Ribbon Lab','Ribbon-Lab/ribbon-lab.html','Весь текст на лентах: спирали, узлы, змейки, сгибы; лицо и изнанка, строки сверху и снизу.'],
-  ['text','Text Lab','Text-Lab/text-lab.html','Текст — главный герой: буквы тянутся, ломаются, ложатся плашмя, встают на оси, падают в кучу под гравитацией; строки сверху и снизу.'],
-  ['mixer','Mixer Lab','Mixer-Lab/mixer-lab.html','Одно-два фото режутся на инстансы: сетки, полосы, кольца, сферы; куски мешаются, тянутся, крутятся, бьются нойзом и эхом, буквы — маска.'],
-  ['wire','Wire Lab','Wire-Lab/wire-lab.html','Вайрфреймы, схемы и сетки: сферы, торы, туннели, ландшафт, лиссажу, радары, сети и сеточный шум раскладываются по модульной сетке, буквы выдавливаются проволокой.'],
-  ['dots','Dots Lab','Dots-Lab/dots-lab.html','Точки — главный герой: сетки, клетки Кусамы, облака, конфетти, буквы из точек; точки реагируют на текст, а Random смешивает рецепты по референсам.'],
-  ['scribble','Scribble Lab','Scribble-Lab/scribble-lab.html','Зачёркивание — главный герой: клубки, каракули, штриховки и мазки маркером, углём, спреем и кистью зачёркивают текст или рисуют его; Random смешивает рецепты по референсам и свободно меняет параметры.'],
-  ['crowd','Crowd Lab','Crowd-Lab/crowd-lab.html','Люди — главный герой: маленькие фигуры аэрографом в духе AMi, сеткой, в линию, по кругу и россыпью, с блюром, зерном, моушен-блюром и пикселизацией; Random полностью свободный.'],
-  ['overload','Overload Lab','Overload-Lab/overload-lab.html','Визуальная перегрузка — главный герой: до трёх слоёв коллажа (колонки иероглифов, кричащие слова, осколки, глитч, маркер, riso-карточки, билеты, тест-таблица, пиксели, рваная бумага, трубы) с глитчем и сбитой приводкой; свои слова для фона; Random полностью свободный.'],
-  ['shape','Shape Lab','Shape-Lab/shape-lab.html','Шейпы — главный герой: плотная группа фигур (диски, полосатые тела, трубки, блобы, вырезки, пушистые шары, желе, пиксели) двигается внутри себя — меняется местами, переворачивается, разбухает; мелкий текст кольцами по листу, рядами по контуру (плавно или углами) или строками; слова тайтла внутри группы; Random полностью свободный.'],
-  ['noise','Noise Lab','Noise-Lab/noise-lab.html','Цифровой шум и код-глитч: до трёх источников (пиксельные колонки, макроблоки, телетекст, потоки данных, код, окна, рамки, своя картинка…) и до четырёх глитч-шагов по порядку (разрыв строк, макроблоки, пиксель-сорт, датамош, RGB, bit crush…); заголовок можно рвать вместе с шумом; Random свободный.'],
+ ['Poster labs','Text + a generative layer. The previews are random posters.',[
+  ['layer','Layer Lab','Layer-Lab/layer-lab.html','Two text layers: a readable Swiss one and a broken one, pushed through effects until it can no longer be read.'],
+  ['geo','Geo Lab','Geo-Lab/geo-lab.html','Text + an animated geometric pattern: stripes, shifts, quadtrees, rings, weaves.'],
+  ['line','Line Lab','Line-Lab/line-lab.html','Text + a field of lines: fans, string art, op-art waves, tunnels, perspective grids.'],
+  ['stroke','Stroke Lab','Stroke-Lab/stroke-lab.html','Text + a field of short strokes: dashes, rotating bars, crosses, flows, overprint.'],
+  ['grid','Grid Lab','Grid-Lab/grid-lab.html','Text + a grid of shape instances: quadtree, zones, glyphs, mosaic.'],
+  ['gradient','Gradient Lab','Gradient-Lab/gradient-lab.html','Text + gradient-filled forms: pills, arches, fans, tubes, tentacles, gradient letters.'],
+  ['carpet','Carpet Lab','Carpet-Lab/carpet-lab.html','A symmetrical pile carpet: field, medallion, border, with the title woven into the pattern.'],
+  ['creature','Creature Lab','Creature-Lab/creature-lab.html','A creature made of shapes in the middle of the sheet, text around the edges. 9 skins × 8 bodies.'],
+  ['typewriter','Typewriter Lab','Typewriter-Lab/typewriter-lab.html','The whole poster is set on a monospace grid: big letters and pictures are built from small characters.'],
+  ['photo','Photo Lab','Photo-Lab/photo-lab.html','A photo + a chain of photo effects (stripes, tiles, smear, rings, shards) and Swiss typography.'],
+  ['ribbon','Ribbon Lab','Ribbon-Lab/ribbon-lab.html','All text runs on ribbons: spirals, knots, snakes, folds; front and back sides, lines at the top and bottom.'],
+  ['text','Text Lab','Text-Lab/text-lab.html','Text is the hero: letters stretch, break, lie flat, stand on axes, fall into a heap under gravity; lines at the top and bottom.'],
+  ['mixer','Mixer Lab','Mixer-Lab/mixer-lab.html','One or two photos cut into instances: grids, stripes, rings, spheres; the pieces shuffle, stretch, spin, break up with noise and echo, with letters as a mask.'],
+  ['wire','Wire Lab','Wire-Lab/wire-lab.html','Wireframes, schemes and grids: spheres, tori, tunnels, terrain, Lissajous, radars, networks and grid noise laid out on a modular grid, letters extruded in wire.'],
+  ['dots','Dots Lab','Dots-Lab/dots-lab.html','Dots are the hero: grids, Kusama cells, clouds, confetti, letters made of dots; the dots react to the text, and Random mixes recipes taken from references.'],
+  ['scribble','Scribble Lab','Scribble-Lab/scribble-lab.html','Crossing out is the hero: tangles, scribbles, hatching and strokes in marker, charcoal, spray and brush cross out the text or draw it; Random mixes reference recipes and freely changes parameters.'],
+  ['crowd','Crowd Lab','Crowd-Lab/crowd-lab.html','People are the hero: small airbrushed figures in the spirit of AMi, in a grid, a line, a circle or scattered, with blur, grain, motion blur and pixelation; Random is completely free.'],
+  ['overload','Overload Lab','Overload-Lab/overload-lab.html','Visual overload is the hero: up to three collage layers (columns of CJK characters, shouting words, shards, glitch, marker, riso cards, tickets, test card, pixels, torn paper, pipes) with glitch and misregistration; your own words for the background; Random is completely free.'],
+  ['shape','Shape Lab','Shape-Lab/shape-lab.html','Shapes are the hero: a packed group of forms (discs, striped bodies, tubes, blobs, cut-outs, fluffy balls, jelly, pixels) moves within itself, swapping places, flipping, swelling; small text in rings across the sheet, in rows along the contour (smooth or angular) or in lines; title words inside the group; Random is completely free.'],
+  ['noise','Noise Lab','Noise-Lab/noise-lab.html','Digital noise and code glitch: up to three sources (pixel columns, macroblocks, teletext, data streams, code, windows, frames, your own image…) and up to four glitch steps in order (line tearing, macroblocks, pixel sort, datamosh, RGB, bit crush…); the title can be torn along with the noise; Random is free.'],
 ]],
- ['Шрифтовые','Инструменты для шрифтов: кинетика, паттерны, спецификации вариативных осей.',[
-  ['type','Type Lab','Type-Lab/type-lab.html','Кинетика и постеры для любых шрифтов: загрузи файл, выбери пресет, экспортируй.'],
-  ['patterns','Type Patterns','Type-Patterns/index.html','Шрифтовые паттерны: узоры из букв, раскраска в 1–3 цвета, контур, зацикленная анимация.'],
-  ['field','Type Field','Type%20Field%209/Type%20Field.html','Спецификации вариативных шрифтов: 18 пресетов (волны, рябь, шахматка, анатомия глифа), загрузка своего шрифта.','wide'],
+ ['Typography','Tools for type: kinetics, patterns, variable axis specimens.',[
+  ['type','Type Lab','Type-Lab/type-lab.html','Kinetics and posters for any typeface: load a file, pick a preset, export.'],
+  ['patterns','Type Patterns','Type-Patterns/index.html','Type patterns: ornaments made of letters, 1–3 colour fills, outline, looped animation.'],
+  ['field','Type Field','Type%20Field%209/Type%20Field.html','Variable font specimens: 18 presets (waves, ripple, checkerboard, glyph anatomy), load your own font.','wide'],
 ]],
 ];
 const N=4, root=document.getElementById('groups');
@@ -91,9 +91,9 @@ for(const [title,sub,labs] of GROUPS){
     const wide=note==='wide', nt=wide?'':note;
     const a=document.createElement('a');
     a.className='card'+(wide?' wide':'');a.href=url;a.target='_blank';a.rel='noopener';
-    const imgs=Array.from({length:N},(_,i)=>`<img loading="lazy" src="_index/previews/${id}-${i+1}.jpg" alt="${name} — пример ${i+1}" onerror="this.style.visibility='hidden'">`).join('');
+    const imgs=Array.from({length:N},(_,i)=>`<img loading="lazy" src="_index/previews/${id}-${i+1}.jpg" alt="${name} — example ${i+1}" onerror="this.style.visibility='hidden'">`).join('');
     a.innerHTML=`<div class="strip">${imgs}</div>
-      <div class="row"><h2>${name}</h2><span class="go">открыть ↗</span></div>
+      <div class="row"><h2>${name}</h2><span class="go">open ↗</span></div>
       <p>${desc}</p>${nt?`<p class="note">${nt}</p>`:''}`;
     grid.appendChild(a);
   }
