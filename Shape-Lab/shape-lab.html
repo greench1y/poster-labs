@@ -804,7 +804,7 @@ function drawShape(c,S,ph,u,inks,on){
   const k=Math.max(1,P.smk|0),mv=on&&frac(S.pha*7.31)<clamp(P.sma,0,1)+1e-6,M={dx:0,dy:0,sc:1,rot:0,shift:0,F:0};S.F=0;S.u=u;
   if(mv){addMotion(M,P.smo,S,ph,k,clamp(P.samp,0,1));if(P.smo2&&P.smo2!=='none'&&P.smo2!==P.smo)addMotion(M,P.smo2,S,ph,Math.max(1,P.smk2|0),clamp(P.samp2,0,1))}
   let {dx,dy,sc,rot,shift}=M;S.F=M.F;const flowing=!!M.flow,sx=M.sx||1,sy=M.sy||1;
-  slotColors(S,inks,shift);S.sf=slotSurf(S);
+  slotColors(S,inks,shift);S.sf=slotSurf(S);if(S.inv){const t=S.c1;S.c1=S.c2;S.c2=t} /* audio: the shape's own two colours swap (a negative) */
   c.save();c.translate(S.x+dx,S.y+dy);if(rot&&S.kit!=='pixel')c.rotate(rot);if(sc!==1||sx!==1||sy!==1)c.scale(sc*sx,sc*sy);
   /* moving shapes whose content stays the same (spin, pulse, circle, colour jumps) are drawn once into a sprite and reused */
   const still=S.kit==='glossy'||((S.sf==='flat'||S.sf==='grain')&&!['solids','worms'].includes(S.kit)); /* flow leaves these unchanged */
@@ -853,7 +853,9 @@ function renderShapes(ph,W,H,cl,under){
     /* audio: half of the shapes (a new half on every beat) push their own surface: patterns get coarser, existing 3D light gets deeper.
        Flat shapes stay flat and nothing is added, so every variant keeps its own look */
     if(SHP_AU.on&&frac(Math.sin(j*12.9898+SHP_AU.g*7.13+(P.sseed|0)*.37)*43758.5453)<.5){P.pscale=clamp(ps0*(.5+SHP_AU.amp*2.2),.3,3);if(sh0>0)P.shade=Math.min(1,sh0*(.4+SHP_AU.amp*1.8))}
-    drawShape(c,S,ph,u,inks,true);P.pscale=ps0;P.shade=sh0});
+    /* audio, every kind of shape: each has its own loudness threshold (reshuffled on a beat); above it, its own colours swap */
+    S.inv=SHP_AU.on&&SHP_AU.amp>.15+.8*frac(Math.sin(j*78.233+SHP_AU.g*3.71+(P.sseed|0)*.11)*43758.5453);
+    drawShape(c,S,ph,u,inks,true);S.inv=false;P.pscale=ps0;P.shade=sh0});
   if(cl.ring)drawRing(c,cl.ring,true);
   drawExtrasTop(c,cl,u,ph);
   c.restore();
@@ -2062,7 +2064,7 @@ function stepPreset(k){const ids=[...(P.custom?[-1]:[]),...PRESETS.map((_,i)=>i)
 const setPlay=v=>{playing=v;$('#bPlay').textContent=v?'❚❚':'▶'};
 $('#bPlay').onclick=()=>setPlay(!playing);
 $('#scrub').oninput=e=>{setPlay(false);clock=e.target.value/1000*P.loop;dirty=true};
-const AUDIO_CAPS={"what": "the shapes' own surfaces", "bassL": "Bass \u2192 surfaces", "hint": "Bass pushes each shape's own surface: stripes, dots and rings get coarser, 3D light gets deeper where the variant has it; flat shapes stay flat. Only half of the shapes react, and every beat hands it to another half and swaps the colours. Number, size and motion of the shapes stay as they are. The text never moves.", "beat": true, "hi": false};
+const AUDIO_CAPS={"what": "the shapes' own surfaces", "bassL": "Bass \u2192 surfaces", "hint": "The louder it gets, the more shapes turn negative (their own two colours swap; each shape has its own threshold). Half of the shapes also push their own surface: patterns get coarser, 3D light deeper. Every beat reshuffles who reacts and swaps the inks. Number, size and motion of the shapes stay as they are. The text never moves.", "beat": true, "hi": false};
 function AUDIO_FX(au,ap,set,k){if(typeof SHP_AU==='undefined')return;set(SHP_AU,'on',ap.bass>0?1:0);set(SHP_AU,'amp',Math.round(au.bass*ap.bass*8)/8);set(SHP_AU,'g',k.bt);if(k.bt){const n=Math.max(2,P.nCol|0);if(n>2)set(SHP_AU,'ir',1+Math.floor(k.r(9)*(n-2)))}}
 /* audio:begin — Audio group: the sound (microphone or an audio file) drives the effect layer, never the text.
    Analyser → bass / mids / highs, each measured against the room's noise floor (a quiet room reads as silence), and beats on the bass.
