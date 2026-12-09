@@ -956,8 +956,10 @@ function randColors(){
   /* the user found the free colours often unpleasant (2026-12-09): clashing complements, brown and olive inks, dark inks on
      loud grounds. Now about half the rolls take a reference palette as it is; the rest are generated with few hues, which
      stay close (one hue + its neighbours) or meet a near-neutral; no dark warm inks (they turn brown) */
-  if(R()<.5){setPalette(pick(PALETTES));return}
-  const H=rf(0,360),hj=(h,d)=>h+rf(-d,d),sch=wpick({paper:1.4,print:1.2,glow:1.1,loud:.9,tonal:.8});
+  /* the user wants coloured grounds more often (2026-12-09): references with white/black grounds are rarer, loud and tinted grounds lead */
+  const COLG=PALETTES.filter(pl=>{const L=okL(pl[1][0]);return L>.25&&L<.9});
+  if(R()<.3){setPalette(pick(R()<.6&&COLG.length?COLG:PALETTES));return}
+  const H=rf(0,360),hj=(h,d)=>h+rf(-d,d),sch=wpick({paper:.45,print:.55,glow:.6,loud:2.2,tonal:1.3});
   const warm=h=>{h=((h%360)+360)%360;return h>15&&h<135},
     paper=()=>[rf(.94,.975),rf(.004,.02),pick([rf(70,95),rf(70,95),rf(230,260)])],
     night=()=>[rf(.13,.19),rf(.005,.025),rf(240,290)],
@@ -966,10 +968,10 @@ function randColors(){
     ink=()=>[rf(.14,.19),rf(.003,.015),rf(240,290)],light=h=>[rf(.93,.97),rf(.01,.04),h];
   let g,inks;
   if(sch==='paper'){g=paper();inks=[R()<.6?ink():deep(H)];if(R()<.55)inks.push(vivid(hj(H,25)))}
-  else if(sch==='print'){g=paper();inks=[vivid(H),R()<.6?ink():vivid(H+pick([-40,40,-60,60]))]}
+  else if(sch==='print'){g=R()<.6?[rf(.82,.9),rf(.05,.09),H+rf(150,210)]:paper();inks=[vivid(H),R()<.6?ink():vivid(H+pick([-40,40,-60,60]))]}
   else if(sch==='glow'){g=night();inks=[vivid(H)];if(R()<.7)inks.push(light(H));else inks.push(vivid(hj(H+pick([-50,50]),10)))}
   else if(sch==='loud'){g=[rf(.6,.74),rf(.14,.21),H];inks=[R()<.55?ink():light(H)];if(R()<.4)inks.push(R()<.5?light(H):ink())}
-  else{const dark=R()<.5;g=dark?[rf(.18,.24),rf(.03,.07),H]:[rf(.92,.96),rf(.015,.04),H];inks=dark?[light(H),vivid(hj(H,15))]:[deep(H),vivid(hj(H,15))]}
+  else{const dark=R()<.5;g=dark?[rf(.2,.3),rf(.07,.12),H]:[rf(.8,.9),rf(.06,.11),H];inks=dark?[light(H),vivid(hj(H,15))]:[deep(H),vivid(hj(H,15))]}
   /* contrast: an ink too close to the ground in lightness moves away from it (darker on light grounds, lighter on dark) */
   const gL=g[0];inks=inks.map(([L,C,h])=>{const need=C>.1?.27:.34;if(Math.abs(L-gL)<need)L=gL>.5?Math.max(.12,gL-rf(need+.02,need+.12)):Math.min(.97,gL+rf(need+.02,need+.12));return [L,C,h]});
   /* yellow only works light: a darkened yellow turns olive, so it moves to orange or green; dark warm inks lose their colour */
