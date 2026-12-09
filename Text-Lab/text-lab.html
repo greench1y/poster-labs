@@ -1722,6 +1722,13 @@ function audioSection(){
   d.append(el('div',{className:'hint',textContent:'The sound drives only the '+caps.what+': the text stays exactly as it is. '+caps.hint+' Smoothing (seconds) is how slowly the reaction falls back: higher is calmer. '+(caps.beat?'Beat gap (seconds) is the shortest time between two jumps. ':'')+'The microphone needs the lab opened over https (the site). While audio is on the loop is not seamless and MP4 is off; PNG works.'}));
 }
 /* audio:end */
+/* Text Lab: while Audio is on, at least one Break stays on, because the sound drives the breaks (the user asked, 2026-12-09).
+   Checked whenever the panel is rebuilt (Random, dice, loading) and after every change (unticking the last break) */
+function auKeepBreak(){if(!AU.want||!Array.isArray(P.brk)||P.brk.some(b=>b&&b.on))return false;
+  const b=P.brk.find(Boolean);if(!b)return false;b.on=true;
+  if(!(b.p[0]>0)){const q=BREAKS[b.type]&&BREAKS[b.type].ps[0];if(q)b.p[0]=q[4]}return true}
+{const B0=buildUI;buildUI=function(...a){auKeepBreak();return B0.apply(this,a)}}
+{const C0=changed;changed=function(...a){const r=C0.apply(this,a);if(auKeepBreak()){buildUI();toast('With Audio on, one Break stays on')}return r}}
 window.addEventListener('keydown',e=>{
   if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
   const k=e.key.toLowerCase();
