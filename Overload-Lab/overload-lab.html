@@ -381,7 +381,7 @@ function renderGL(ph,hasMask){
   gl.uniform2f(p.U('uRes'),RW,RH);gl.uniform1i(p.U('uFig'),2);gl.uniform1i(p.U('uTxt'),0);gl.uniform3fv(p.U('uPal'),pal);
   gl.uniform1i(p.U('uTM'),tm);gl.uniform1i(p.U('uFin'),{none:0,mosaic:1}[P.fin]||0);
   gl.uniform1f(p.U('uMos'),Math.max(2,P.mos*k1));gl.uniform1f(p.U('uPixS'),Math.max(3,(10+P.tamt*40)*k1));gl.uniform1f(p.U('uFocL'),Math.max(0,2+P.tamt*2.5+Math.log2(k1)));
-  const gs=Math.max(1,P.gsteps|0);gl.uniform1f(p.U('uGlitch'),P.glitch);gl.uniform1f(p.U('uGStep'),(Math.floor(ph*gs)%gs)+(P.seed%97)*.37+auSeedOff());
+  const gs=Math.max(1,P.gsteps|0);gl.uniform1f(p.U('uGlitch'),P.glitch);gl.uniform1f(p.U('uGStep'),(Math.floor(ph*gs)%gs)+(P.seed%97)*.37);
   gl.uniform1f(p.U('uMis'),P.mis*16*k1);gl.uniform1f(p.U('uMisA'),P.misA*Math.PI/180);
   gl.uniform1i(p.U('uGMode'),gm);gl.uniform1i(p.U('uGN'),3);gl.uniform1f(p.U('uGAmt'),P.tamt);
   gl.uniform1f(p.U('uGLod'),Math.max(0,(gm===2?3:3.5)+(P.tblur||0)*.5+Math.log2(k1)));gl.uniform1f(p.U('uGDisp'),P.tdisp??.7);gl.uniform1f(p.U('uGFrost'),P.tfrost??0);
@@ -645,6 +645,7 @@ function slotImage(L,i,ph,W,H){const s=SLOT[i],k=Math.max(1,L.mk|0);
   tile.forEach(([dx,dy])=>{c.setTransform(1,0,0,1,dx,dy);c.globalAlpha=1;try{GEN[L.g](c,pileS(L,i,W,H,lstep,vis,c),L)}catch(e){console.error(e)}});
   c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;return s}
 /* ground → layers in order (blend + opacity each); the title sits under them all or between 1 and 2 when asked */
+const OVL_AU={z:[1,1,1],ox:[0,0,0],oy:[0,0,0]}; /* per-pile zoom and crop offset, set by the audio for one frame */
 function renderPile(ph,W,H){
   if(pcv.width!==W||pcv.height!==H){pcv.width=W;pcv.height=H}
   const c=pctx;c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;
@@ -655,9 +656,12 @@ function renderPile(ph,W,H){
     if(tin&&i===at){c.globalCompositeOperation=P.tblend;c.drawImage(dcv,0,0);c.globalCompositeOperation='source-over'}
     if(!L.on)return;const s=slotImage(L,i,ph,W,H),k=Math.max(1,L.mk|0);
     c.globalCompositeOperation=L.blend;c.globalAlpha=L.alpha;
-    if(L.mo==='drift'){const o=frac(ph*k)*W;c.drawImage(s.cv,-o,0);c.drawImage(s.cv,W-o,0)}
-    else if(L.mo==='rise'){const o=frac(ph*k)*H;c.drawImage(s.cv,0,-o);c.drawImage(s.cv,0,H-o)}
+    /* audio (one frame): z pumps the layer around the centre (never below 1, so no gaps), ox/oy jump it to a new crop on a beat */
+    const z=Math.max(1,OVL_AU.z[i]||1),dx=frac((L.mo==='drift'?frac(ph*k):0)+(OVL_AU.ox[i]||0))*W,dy=frac((L.mo==='rise'?frac(ph*k):0)+(OVL_AU.oy[i]||0))*H;
+    if(z!==1){c.save();c.translate(W/2,H/2);c.scale(z,z);c.translate(-W/2,-H/2)}
+    if(dx||dy){c.drawImage(s.cv,-dx,-dy);if(dx)c.drawImage(s.cv,W-dx,-dy);if(dy)c.drawImage(s.cv,-dx,H-dy);if(dx&&dy)c.drawImage(s.cv,W-dx,H-dy)}
     else c.drawImage(s.cv,0,0);
+    if(z!==1)c.restore();
     c.globalCompositeOperation='source-over';c.globalAlpha=1});
 }
 /* ================= canvases & sizes ================= */
@@ -1712,8 +1716,8 @@ function stepPreset(k){const ids=[...(P.custom?[-1]:[]),...PRESETS.map((_,i)=>i)
 const setPlay=v=>{playing=v;$('#bPlay').textContent=v?'❚❚':'▶'};
 $('#bPlay').onclick=()=>setPlay(!playing);
 $('#scrub').oninput=e=>{setPlay(false);clock=e.target.value/1000*P.loop;dirty=true};
-const AUDIO_CAPS={"what": "collage", "bassL": "Bass \u2192 glitch", "hint": "Bass adds glitch and misregistration to the collage, each beat gives the glitch a new arrangement, highs add grain.", "beat": true, "hi": true};
-function AUDIO_FX(au,ap,set,k){set(P,'glitch',P.glitch+ap.bass*au.bass*.6);set(P,'mis',P.mis+ap.bass*au.bass*.5);set(P,'grain',(P.grain||0)+k.H*.5);}
+const AUDIO_CAPS={"what": "the collage layers", "bassL": "Bass \u2192 zoom", "hint": "Bass pumps the collage layers towards you (each layer by its own amount), each beat cuts every layer to a new crop. No glitch: that lives in Noise Lab. The text on top never moves.", "beat": true, "hi": false};
+function AUDIO_FX(au,ap,set,k){(P.piles||[]).forEach((L,i)=>{if(!L||!L.on||typeof OVL_AU==='undefined')return;set(OVL_AU.z,i,1+au.bass*ap.bass*(i%2?.12:.22));if(k.bt){set(OVL_AU.ox,i,k.r(i*3+1));set(OVL_AU.oy,i,k.r(i*3+2))}});}
 /* audio:begin — Audio group: the sound (microphone or an audio file) drives the effect layer, never the text.
    Analyser → bass / mids / highs, each measured against the room's noise floor (a quiet room reads as silence), and beats on the bass.
    Each lab says what they do in AUDIO_FX(au,ap,set,k) just above this block: k.F scales a strength (0 → 2.6×), k.G pumps a size
