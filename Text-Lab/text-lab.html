@@ -470,7 +470,7 @@ function renderGL(ph){
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,txTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,tcv);gl.generateMipmap(gl.TEXTURE_2D);
   gl.uniform1i(U('uTxt'),0);
-  gl.uniform2f(U('uRes'),RW,RH);gl.uniform1f(U('uT'),ph);gl.uniform1f(U('uSeed'),P.seed%1000);
+  gl.uniform2f(U('uRes'),RW,RH);gl.uniform1f(U('uT'),ph);gl.uniform1f(U('uSeed'),(P.seed+auSeedOff())%1000);
   gl.uniform1f(U('uAA'),(exporting||P.aa)?2:1);
   const wa=[],wb=[],wc=[];P.brk.forEach(w=>{wa.push(w.p[0],w.p[1],w.p[2],w.op);wb.push(w.sp,w.env,BKEYS.indexOf(w.type),w.on?1:0);wc.push(w.ew,0,0,0)});
   gl.uniform4fv(U('uWA'),wa);gl.uniform4fv(U('uWB'),wb);gl.uniform4fv(U('uWC'),wc);
@@ -953,23 +953,27 @@ const okL=hex=>{const lin=hex2rgb(hex).map(v=>v<=.04045?v/12.92:Math.pow((v+.055
   const l=Math.cbrt(.4122214708*lin[0]+.5363325363*lin[1]+.0514459929*lin[2]),m=Math.cbrt(.2119034982*lin[0]+.6806995451*lin[1]+.1073969566*lin[2]),s2=Math.cbrt(.0883024619*lin[0]+.2817188376*lin[1]+.6299787005*lin[2]);
   return .2104542553*l+.793617785*m-.0040720468*s2};
 function randColors(){
-  /* colours stay as [L, C, h] until the end, so contrast is fixed by lightness alone and hues never go muddy */
-  const H=rf(0,360),hj=(h,d)=>h+rf(-d,d),sch=wpick({paper:1.3,print:1.4,glow:1.1,loud:1,tonal:.6,play:.9});
-  const paper=()=>[rf(.93,.975),rf(.005,.03),pick([rf(60,100),rf(60,100),rf(200,260)])],
-    night=()=>[rf(.14,.22),rf(.008,.04),rf(0,360)],
-    vivid=h=>[rf(.6,.78),rf(.16,.26),h],deep=h=>[rf(.3,.42),rf(.1,.17),h],
-    ink=()=>[rf(.15,.21),rf(.005,.03),rf(0,360)],light=h=>[rf(.88,.96),rf(.03,.08),h];
+  /* the user found the free colours often unpleasant (2026-12-09): clashing complements, brown and olive inks, dark inks on
+     loud grounds. Now about half the rolls take a reference palette as it is; the rest are generated with few hues, which
+     stay close (one hue + its neighbours) or meet a near-neutral; no dark warm inks (they turn brown) */
+  if(R()<.5){setPalette(pick(PALETTES));return}
+  const H=rf(0,360),hj=(h,d)=>h+rf(-d,d),sch=wpick({paper:1.4,print:1.2,glow:1.1,loud:.9,tonal:.8});
+  const warm=h=>{h=((h%360)+360)%360;return h>15&&h<135},
+    paper=()=>[rf(.94,.975),rf(.004,.02),pick([rf(70,95),rf(70,95),rf(230,260)])],
+    night=()=>[rf(.13,.19),rf(.005,.025),rf(240,290)],
+    vivid=h=>[rf(.62,.74),rf(.15,.22),h],
+    deep=h=>warm(h)?[rf(.17,.21),rf(.005,.02),h]:[rf(.3,.4),rf(.11,.16),h],
+    ink=()=>[rf(.14,.19),rf(.003,.015),rf(240,290)],light=h=>[rf(.93,.97),rf(.01,.04),h];
   let g,inks;
-  if(sch==='paper'){g=paper();inks=[R()<.55?ink():deep(H)];if(R()<.6)inks.push(vivid(hj(H+180,60)))}
-  else if(sch==='print'){g=paper();const h2=H+pick([150,180,210,-90,90]);inks=[vivid(H),R()<.5?vivid(h2):deep(h2)];if(R()<.35)inks.push(ink())}
-  else if(sch==='glow'){g=night();inks=[vivid(H)];if(R()<.7)inks.push(light(hj(H,40)));if(R()<.4)inks.push(vivid(H+rf(90,180)))}
-  else if(sch==='loud'){g=[rf(.62,.8),rf(.15,.24),H];inks=[R()<.55?ink():light(hj(H,30))];if(R()<.6)inks.push(R()<.5?[rf(.2,.3),rf(.1,.16),H+rf(150,210)]:light(H+rf(140,220)))}
-  else if(sch==='tonal'){const dark=R()<.5;g=dark?[rf(.2,.3),rf(.06,.12),H]:[rf(.9,.96),rf(.02,.06),H];inks=dark?[light(hj(H,15)),vivid(hj(H,20))]:[deep(hj(H,15)),vivid(hj(H,20))]}
-  else{g=R()<.5?paper():night();const n=ri(3,4),off=rf(0,360);inks=Array.from({length:n},(_,i)=>[rf(.62,.74),rf(.14,.21),off+i*360/n+rf(-18,18)])}
+  if(sch==='paper'){g=paper();inks=[R()<.6?ink():deep(H)];if(R()<.55)inks.push(vivid(hj(H,25)))}
+  else if(sch==='print'){g=paper();inks=[vivid(H),R()<.6?ink():vivid(H+pick([-40,40,-60,60]))]}
+  else if(sch==='glow'){g=night();inks=[vivid(H)];if(R()<.7)inks.push(light(H));else inks.push(vivid(hj(H+pick([-50,50]),10)))}
+  else if(sch==='loud'){g=[rf(.6,.74),rf(.14,.21),H];inks=[R()<.55?ink():light(H)];if(R()<.4)inks.push(R()<.5?light(H):ink())}
+  else{const dark=R()<.5;g=dark?[rf(.18,.24),rf(.03,.07),H]:[rf(.92,.96),rf(.015,.04),H];inks=dark?[light(H),vivid(hj(H,15))]:[deep(H),vivid(hj(H,15))]}
   /* contrast: an ink too close to the ground in lightness moves away from it (darker on light grounds, lighter on dark) */
-  const gL=g[0];inks=inks.map(([L,C,h])=>{const need=C>.1?.27:.32;if(Math.abs(L-gL)<need)L=gL>.5?Math.max(.12,gL-rf(need+.02,need+.15)):Math.min(.97,gL+rf(need+.02,need+.15));return [L,C,h]});
-  /* yellow only works light: a darkened yellow turns olive or brown, so it moves to orange or green instead */
-  const clean=([L,C,h])=>{const hh=((h%360)+360)%360;if(C>.06&&L<.74&&hh>62&&hh<128)h=R()<.5?rf(30,50):rf(140,160);return [L,C,h]};
+  const gL=g[0];inks=inks.map(([L,C,h])=>{const need=C>.1?.27:.34;if(Math.abs(L-gL)<need)L=gL>.5?Math.max(.12,gL-rf(need+.02,need+.12)):Math.min(.97,gL+rf(need+.02,need+.12));return [L,C,h]});
+  /* yellow only works light: a darkened yellow turns olive, so it moves to orange or green; dark warm inks lose their colour */
+  const clean=([L,C,h])=>{const hh=((h%360)+360)%360;if(C>.06&&L<.74&&hh>62&&hh<128)h=R()<.5?rf(30,45):rf(145,160);if(C>.04&&L<.45&&warm(h))C=.015;return [L,C,h]};
   g=clean(g);inks=inks.map(clean);
   const hex=inks.map(q=>oklch(...q)),c=[oklch(...g),...hex],m=c.length;
   P.pal=[0,1,2,3,4,5].map(i=>c[i%m]);P.nCol=Math.max(2,m);P.txt=hex[0];P.acc=hex[hex.length>1?1:0];
@@ -1627,8 +1631,8 @@ function stepPreset(k){const ids=[...(P.custom?[-1]:[]),...PRESETS.map((_,i)=>i)
 const setPlay=v=>{playing=v;$('#bPlay').textContent=v?'❚❚':'▶'};
 $('#bPlay').onclick=()=>setPlay(!playing);
 $('#scrub').oninput=e=>{setPlay(false);clock=e.target.value/1000*P.loop;dirty=true};
-const AUDIO_CAPS={"what": "extrusion and smear around the letters", "bassL": "Bass \u2192 extrude", "hint": "Bass pulls a 3D extrusion out of the letters (even when Extrude is at 0), each beat swings it to a new angle, highs stretch a smear trail behind them (only with Keep sharp on). The letters themselves never move.", "beat": true, "hi": true, "hiL": "Highs \u2192 smear"};
-function AUDIO_FX(au,ap,set,k){set(P,'ext',P.ext+ap.bass*au.bass*2);if(k.bt)set(P,'extA',(P.extA+90+k.r(1)*180)%360);if(P.smearK)set(P,'smear',Math.min(.2,P.smear+k.H*.06));}
+const AUDIO_CAPS={"what": "effects this variant already has", "bassL": "Bass \u2192 breaks", "hint": "Bass drives the variant's own effects: Break 1\u20133 (slices, liquify, shatter\u2026) and, where they are on, echo, extrude, smear, ghost and RGB split. Quiet relaxes them toward the clean layout, loud pushes them harder. Each beat reshuffles the breaks, highs add grain. Words, lines and their places stay put.", "beat": true, "hi": true};
+function AUDIO_FX(au,ap,set,k){(P.brk||[]).forEach((b,i)=>{const d=BREAKS[b&&b.type];if(!b||!b.on||!d)return;const q=d.ps;set(b.p,0,clamp(b.p[0]*k.F,q[0][1],q[0][2]));const n=q.length-1;if(k.bt&&n>0){const r=q[n][5]||[q[n][1],q[n][2]];let v=r[0]+(r[1]-r[0])*k.r(i+3);if(q[n][3]>=1)v=Math.round(v);set(b.p,n,v)}});if((P.echoN|0)>0)set(P,'echoD',Math.min(.06,P.echoD*k.G*k.G));if(P.ext>0)set(P,'ext',Math.min(4,P.ext*k.F));if(P.smear>0&&P.smearK)set(P,'smear',Math.min(.2,P.smear*k.F));if(P.ghost!=='off')set(P,'ghA',clamp(P.ghA*k.G,0,1));if(P.rgb>0)set(P,'rgb',P.rgb*k.F);set(P,'grain',(P.grain||0)+k.H*.4);}
 /* audio:begin — Audio group: the sound (microphone or an audio file) drives the effect layer, never the text.
    Analyser → bass / mids / highs, each measured against the room's noise floor (a quiet room reads as silence), and beats on the bass.
    Each lab says what they do in AUDIO_FX(au,ap,set,k) just above this block: k.F scales a strength (0 → 2.6×), k.G pumps a size
