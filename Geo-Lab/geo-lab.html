@@ -93,6 +93,16 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
 .sv:hover .x{opacity:1}
 .sv-empty{color:var(--mut);line-height:1.45;margin:2px 0 8px}
 /* saved variants:end */
+/* full page:begin */
+#app.full{grid-template-columns:1fr;grid-template-rows:1fr;height:100vh;background:#0d0d0d}
+#app.full #top,#app.full #bar,#app.full #panel{display:none}
+#app.full #view{padding:0}
+#app.full canvas{box-shadow:none;max-width:none;max-height:none}
+#bFullX{position:fixed;top:12px;right:12px;z-index:50;display:none;background:rgba(0,0,0,.55);color:#fff;opacity:.35}
+#bFullX:hover{opacity:1;background:rgba(0,0,0,.75);color:#fff}
+#bFullX kbd{color:#aaa}
+#app.full~#bFullX{display:block}
+/* full page:end */
 </style>
 </head>
 <body>
@@ -107,6 +117,7 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
       <button id="bLay" title="Randomize the readable layout">Layout <kbd>L</kbd></button>
       <button id="bCol" title="Random palette">Colors <kbd>C</kbd></button>
       <button id="bWall" title="Preview a row of static banners on a wall"><input type="checkbox" id="cWall" tabindex="-1"> Wall <kbd>V</kbd></button>
+      <button id="bFull" title="Show only the poster, full page (H or Esc to bring the panels back)">Hide panels <kbd>H</kbd></button>
       <span class="sp"></span>
       <button id="bSave" title="Save this variant to come back to it later">★ Save</button>
       <button id="bPng">PNG ×2</button>
@@ -121,6 +132,7 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
   </div>
   <div id="panel"></div>
 </div>
+<button id="bFullX" title="Back to the panels">Show panels <kbd>H</kbd></button>
 <div id="toast"></div>
 <input type="file" id="fVar" accept=".json,application/json" hidden>
 <input type="file" id="fFont" accept=".ttf,.otf,.woff,.woff2" hidden>
@@ -1604,6 +1616,28 @@ const preload=Object.values(READ_FONTS).flatMap(f=>[300,400,500,700,900].map(w=>
 Promise.all(preload.map(f=>document.fonts.load(f).catch(()=>{}))).then(()=>{dirty=true});
 document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{dirty=true});
 requestAnimationFrame(frame);
+/* full page:begin — H (or the Hide panels button) hides the panel and bars and scales the poster (or the wall) to the window;
+   browser fullscreen where it exists. H, Esc, Show panels or a double click on the poster leave it. Self-contained. */
+(()=>{
+  const q=id=>document.getElementById(id),app=q('app');let on=false,key='';
+  const shown=()=>['wall','cv'].map(q).find(c=>c&&getComputedStyle(c).display!=='none')||q('cv');
+  function fit(){
+    const c=shown(),k=on&&c?[c.id,c.width,c.height,innerWidth,innerHeight].join():'';
+    if(k!==key){key=k;['cv','wall'].map(q).forEach(x=>{if(x)x.style.width=x.style.height=''});
+      if(on&&c){const s=Math.min(innerWidth/c.width,innerHeight/c.height);c.style.width=Math.floor(c.width*s)+'px';c.style.height=Math.floor(c.height*s)+'px'}}
+    if(on)requestAnimationFrame(fit)}
+  function setFullPage(v){if(v===on)return;on=v;app.classList.toggle('full',v);key='-';fit();
+    const d=document,el=d.documentElement;
+    if(v&&!d.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});
+    if(!v&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{})}
+  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&on)setFullPage(false)});
+  q('bFull').onclick=()=>setFullPage(true);q('bFullX').onclick=()=>setFullPage(false);
+  q('view').addEventListener('dblclick',e=>{if(on&&e.target.id!=='wall')setFullPage(false)});
+  window.addEventListener('keydown',e=>{
+    if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable||e.metaKey||e.ctrlKey||e.altKey)return;
+    if(e.key==='h'||e.key==='H'){e.preventDefault();setFullPage(!on)}else if(e.key==='Escape'&&on)setFullPage(false)});
+})();
+/* full page:end */
 </script>
 </body>
 </html>
