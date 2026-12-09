@@ -359,7 +359,7 @@ out vec4 o;uniform vec2 uRes;uniform sampler2D uTxt;
 void main(){vec4 t=texture(uTxt,gl_FragCoord.xy/uRes);o=vec4(t.rgb*t.a,t.a);}`;
 const VS_S=`#version 300 es
 layout(location=0) in vec4 aA;layout(location=1) in vec4 aB;layout(location=2) in vec4 aC;layout(location=3) in vec4 aD;
-uniform float uAsp,uPad,uPh,uMa,uMk,uBoilN;uniform int uMo;
+uniform float uAsp,uPad,uPh,uMa,uMk,uBoilN,uWS;uniform int uMo;
 out vec2 vUV;out float vL,vHW,vT,vSid,vOrd,vPr;out vec4 vCol;
 #define TAU 6.2831853
 ${GLSL_N}
@@ -370,6 +370,7 @@ void main(){
   off=(vn(vec2(u*38.+sid*91.,st*7.13+sid*13.))-.5)*uMa*.026+(vn(vec2(u*7.,st*3.7+sid*5.))-.5)*uMa*.02;
   wk=1.+(vn(vec2(u*24.,st*5.1+sid))-.5)*uMa*.9;}
  else if(uMo==2)off=sin(TAU*(uPh*uMk+u*2.5+sid))*uMa*.012;
+ wk*=uWS; /* stroke weight from the audio, without rebuilding the strokes */
  vec2 q=p+n*off+n*side*hw*wk*uPad;
  vUV=vec2(u,side*uPad);vL=aB.w;vHW=hw*wk;vT=aC.x;vSid=sid;vOrd=aC.z;vPr=aC.w;vCol=aD;
  gl_Position=vec4(q.x/uAsp*2.-1.,1.-q.y*2.,0.,1.);
@@ -867,6 +868,7 @@ function emitStroke(pts,hw0,col,alpha,sid,ord,taper,wv,first){
   return cnt}
 let TOOL_PAD_CUR=1;
 const GCACHE=[null,null,null];
+const SCR_AU={w:[1,1,1]}; /* per-layer stroke weight scale, set by the audio for one frame */
 function layerKey(L,li,a){const k={...L};['on','mo','ma','mk','rate','stag','alpha','blend','lt','tex'].forEach(x=>delete k[x]);
   return JSON.stringify([k,li,+a.toFixed(4),P.seed,P.pal,P.nCol,TITLE_PLACES.includes(L.place)&&P.tshow?MB_SIG():0,L.ink==='picture'?[P.photo,P.pzoom,P.ppx,P.ppy]:0])}
 const MB_SIG=()=>TXT_SIG+'|'+RW+'x'+RH;
@@ -936,7 +938,7 @@ function renderGL(ph,hasMask){
         gl.uniform1i(p.U('uMo'),mo);gl.uniform1f(p.U('uMa'),L.ma);gl.uniform1f(p.U('uMk'),Math.max(1,L.mk|0));
         gl.uniform1f(p.U('uBoilN'),Math.max(2,Math.round(P.loop*clamp(L.rate,1,24))));
         gl.uniform1i(p.U('uDraw'),L.mo==='draw'?1:L.mo==='trace'?2:0);gl.uniform1f(p.U('uStag'),L.stag);
-        gl.uniform1i(p.U('uTool'),TOOL_ID[L.tool]??0);gl.uniform1f(p.U('uTex'),L.tex);gl.uniform1f(p.U('uAlpha'),L.alpha);
+        gl.uniform1i(p.U('uTool'),TOOL_ID[L.tool]??0);gl.uniform1f(p.U('uTex'),L.tex);gl.uniform1f(p.U('uAlpha'),1);gl.uniform1f(p.U('uWS'),SCR_AU.w[li]||1); /* no transparency (the user, 2026-12-09) */
         gl.uniform1i(p.U('uLt'),hasMask?{none:0,in:1,spill:2,out:3}[L.lt]||0:0);gl.uniform1f(p.U('uSpill'),Math.max(0,3.4+Math.log2(RH/1200)));
         gl.uniform1i(p.U('uTxt'),0);gl.uniform3fv(p.U('uPal'),pal);gl.uniform1i(p.U('uN'),nC);
         setBlend(L.blend);gl.drawArrays(gl.TRIANGLE_STRIP,0,G.n)}}
@@ -1312,7 +1314,7 @@ function randLayer(i,o={}){
   const wr=WIDTH[L.tool];L.w=f2(rf(wr[0],wr[1])*GWK[g]);
   L.wv=f2(rf(.15,.7));L.tex=f2(rf(.45,1));
   L.ink=wpick({one:11,random:4,cycle:2,box:1.5,gradient:1,picture:.3});L.ik=ri(1,Math.max(1,P.nCol-1));
-  L.alpha=R()<.75?1:f2(rf(.7,.95));L.blend=R()<.35?'multiply':'normal';
+  L.alpha=1;L.blend=R()<.35?'multiply':'normal';
   L.drip=['spray','marker','paint'].includes(L.tool)&&R()<.3?f2(rf(.3,.9)):0;L.splat=L.tool==='spray'&&R()<.5||R()<.06?f2(rf(.2,.8)):0;
   L.mo=wpick({boil:9,none:3,wobble:2,draw:4,trace:2});L.ma=f2(rf(.2,.6));L.mk=pick([1,1,2]);L.rate=pick([6,8,8,10,12]);L.stag=f2(rf(.3,.9));
   L.lt=wpick({none:16,spill:1.5,in:1,out:1.5});L.boxN=ri(18,50);
@@ -1475,7 +1477,7 @@ function fixText(){
     if(Math.abs(lumH(P.pal[clamp(L.ik|0,1,7)])-tL)>=.25)return;let best=L.ik,bd=-1;for(let k=1;k<P.nCol;k++){const d=Math.abs(lumH(P.pal[k])-tL);if(d>bd){bd=d;best=k}}L.ik=best});
   P.sc.forEach((L,i)=>{if(!L.on||!P.tshow||P.tfill!=='solid')return;const above=P.torder==='under'||(P.torder==='mid'&&i>0);if(!above)return;
     const cv=coverOf(L);if(cv<.45||L.lt==='in'||L.lt==='spill')return;const iL=lumH(P.pal[clamp(L.ik|0,1,7)]);
-    if(L.ink==='one'&&gL>.6&&iL>tL+.25){L.blend='multiply';L.alpha=Math.min(L.alpha,.95)}else L.alpha=Math.min(L.alpha,cv>.8?.5:.62)});
+    if(L.ink==='one'&&gL>.6&&iL>tL+.25)L.blend='multiply';else P.torder='over'}); /* no transparency: a heavy cover puts the text on top instead */
   if(gL<.35)P.sc.forEach(L=>{if(L.blend==='multiply')L.blend='normal'}); /* multiply vanishes on a dark ground */
 }
 function randAll(only){ /* only: a recipe name (tests) */
@@ -1540,7 +1542,7 @@ function freeRoll(){
     if(L.tool!==t0||pr(0,.55)||!WIDTH[L.tool]){const w=WIDTH[L.tool];L.w=f2(rf(w[0],w[1])*GWK[L.g]*(i?rf(.5,1):1))}
     for(const k of ['wv','tex','ma','mk','rate','stag'])if(pr(0,.6))L[k]=F[k];
     for(const k of ['ink','ik','blend','mo'])if(pr(0,.4))L[k]=F[k];
-    if(pr(0,.3)){L.alpha=F.alpha;L.drip=F.drip;L.splat=F.splat}
+    if(pr(0,.3)){L.drip=F.drip;L.splat=F.splat}
     if(pr(0,.15))L.lt=F.lt;L.on=true});
   /* no two layers in the letters, no two heavy layers */
   if(P.sc[1].on&&P.sc[0].place==='letters'&&P.sc[1].place==='letters')P.sc[1].place='page';
@@ -1743,7 +1745,7 @@ function buildUI(){
     cRange(d,L,'w',.5,120,.1,'Width');cRange(d,L,'wv',0,1,.01,'Pressure');cRange(d,L,'tex',0,1,.01,'Texture');
     cSel(d,L,'ink',INKS,'Colors',buildUI);
     if(L.ink==='one'||L.ink==='cycle'||L.ink==='box')cSel(d,L,'ik',Array.from({length:Math.max(1,P.nCol-1)},(_,j)=>[j+1,'Color '+(j+2)]),'Ink');
-    cRange(d,L,'alpha',.05,1,.01,'Opacity');cSel(d,L,'blend',SBLEND,'Blend');
+    cSel(d,L,'blend',SBLEND,'Blend');
     cRange(d,L,'drip',0,1,.01,'Drips');cRange(d,L,'splat',0,1,.01,'Splatter');
     cSel(d,L,'mo',SMOTION,'Motion',buildUI);
     if(L.mo==='boil'){cRange(d,L,'ma',0,1,.01,'Amount');cRange(d,L,'rate',1,24,1,'Redraws / s')}
@@ -2178,8 +2180,8 @@ function stepPreset(k){const ids=[...(P.custom?[-1]:[]),...PRESETS.map((_,i)=>i)
 const setPlay=v=>{playing=v;$('#bPlay').textContent=v?'❚❚':'▶'};
 $('#bPlay').onclick=()=>setPlay(!playing);
 $('#scrub').oninput=e=>{setPlay(false);clock=e.target.value/1000*P.loop;dirty=true};
-const AUDIO_CAPS={"what": "the scribbles", "bassL": "Bass \u2192 ink", "hint": "Bass sets the ink (quiet is faint, loud is full), each beat redraws every scribble in a new shape and stroke weight, highs add texture (and splatter on beats). Between beats the shapes hold still: anything that changes their geometry only jumps on a beat. The text under them never moves.", "beat": true, "hi": true, "hiL": "Highs \u2192 texture"};
-function AUDIO_FX(au,ap,set,k){const T=performance.now(),Z=AUDIO_FX.z||(AUDIO_FX.z={b:0,h:0,t:T}),dt=Math.min(.1,Math.max(0,(T-Z.t)/1000));Z.t=T;const ez=(v,x,lo)=>{const g=Math.max(0,(x-lo)/(1-lo));return v+(g-v)*(1-Math.exp(-dt/(g>v?.05:.4)))};Z.b=ez(Z.b,au.bass,.25);Z.h=ez(Z.h,au.hi,.3);const b=Z.b,h=Z.h*ap.hi;(P.sc||[]).forEach((L,i)=>{if(!L||L.on===false)return;set(L,'alpha',clamp(L.alpha*(1+(b*.9-.55)*ap.bass),.05,1));if(k.bt)set(L,'w',clamp(L.w*(.6+1.3*k.r(i*7+6)),.5,120));const G=GESTS[L.g];if(k.bt&&G)G.ps.forEach((q,n)=>{if(q[3]>=1)return;const r=q[5]||[q[1],q[2]];set(L.p,n,r[0]+(r[1]-r[0])*k.r(i*7+n))});if(k.bt)set(L,'splat',Math.min(1,L.splat+.5*k.r(i*7+5)*ap.hi));set(L,'tex',Math.min(1,L.tex+h*.5))});}
+const AUDIO_CAPS={"what": "the scribbles", "bassL": "Bass \u2192 weight", "hint": "Bass sets the stroke weight and how hard the strokes shake (quiet is thin and calm, loud is heavy and wild), each beat redraws every scribble in a new shape (and splatter), highs add texture. No transparency.", "beat": true, "hi": true, "hiL": "Highs \u2192 texture"};
+function AUDIO_FX(au,ap,set,k){const T=performance.now(),Z=AUDIO_FX.z||(AUDIO_FX.z={b:0,h:0,t:T}),dt=Math.min(.1,Math.max(0,(T-Z.t)/1000));Z.t=T;const ez=(v,x,lo)=>{const g=Math.max(0,(x-lo)/(1-lo));return v+(g-v)*(1-Math.exp(-dt/(g>v?.05:.4)))};Z.b=ez(Z.b,au.bass,.25);Z.h=ez(Z.h,au.hi,.3);const b=Z.b,h=Z.h*ap.hi;(P.sc||[]).forEach((L,i)=>{if(!L||L.on===false)return;if(typeof SCR_AU!=='undefined')set(SCR_AU.w,i,Math.max(.3,1+(b*1.7-.45)*ap.bass));set(L,'ma',clamp(L.ma*(1+(b*1.8-.4)*ap.bass),0,1.6));const G=GESTS[L.g];if(k.bt&&G)G.ps.forEach((q,n)=>{if(q[3]>=1)return;const r=q[5]||[q[1],q[2]];set(L.p,n,r[0]+(r[1]-r[0])*k.r(i*7+n))});if(k.bt)set(L,'splat',Math.min(1,L.splat+.5*k.r(i*7+5)*ap.hi));set(L,'tex',Math.min(1,L.tex+h*.5))});}
 /* audio:begin — Audio group: the sound (microphone or an audio file) drives the effect layer, never the text.
    Analyser → bass / mids / highs, each measured against the room's noise floor (a quiet room reads as silence), and beats on the bass.
    Each lab says what they do in AUDIO_FX(au,ap,set,k) just above this block: k.F scales a strength (0 → 2.6×), k.G pumps a size
