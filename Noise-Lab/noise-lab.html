@@ -1819,7 +1819,7 @@ async function auStart(){
   try{
     const ctx=AU.ctx||(AU.ctx=new (window.AudioContext||window.webkitAudioContext)());
     if(ctx.state==='suspended')await ctx.resume();
-    if(!AU.an){AU.an=ctx.createAnalyser();AU.an.fftSize=2048;AU.an.smoothingTimeConstant=.3;AU.fd=new Uint8Array(AU.an.frequencyBinCount)}
+    if(!AU.an){AU.an=ctx.createAnalyser();AU.an.fftSize=4096;AU.an.smoothingTimeConstant=.5;AU.fd=new Uint8Array(AU.an.frequencyBinCount)}
     if(!P.au)P.au={...DEF.au};
     if(P.au.src==='mic'){
       if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('this page has no microphone access (open it over https)');
@@ -1831,7 +1831,7 @@ async function auStart(){
       AU.node=AU.elNode;AU.node.connect(AU.an);AU.an.connect(ctx.destination);
       if(playing)AU.el.play().catch(()=>{});
     }
-    AU.live=true;AU.pk=[.04,.04,.04];AU.lo=[0,0,0];AU.env=[0,0,0];AU.avg=0;
+    AU.live=true;AU.pk=[.3,.3,.3];AU.lo=[1,1,1];AU.env=[0,0,0];AU.avg=0;
   }catch(e){auStop();toast('Audio: '+(e.message||e.name))}
   $('#bMp4').disabled=!!P.wall||AU.live;dirty=true;buildUI();
 }
@@ -1850,8 +1850,11 @@ function auTick(dt){
   const ap=P.au||DEF.au,raw=[band(30,150),band(150,2000),band(2000,10000)],sens=ap.sens;
   const kr=Math.exp(-Math.max(dt,.001)/(ap.smooth??.25)); /* Smoothing: how long the reaction takes to fall back */
   for(let i=0;i<3;i++){const r=raw[i];
-    AU.pk[i]=Math.max(r,AU.pk[i]*.997,.04);AU.lo[i]=r<AU.lo[i]?r:AU.lo[i]+(r-AU.lo[i])*.003;   /* recent loudest and quietest */
-    const v=clamp((r-AU.lo[i])/(AU.pk[i]-AU.lo[i]+.02)*sens,0,1.2);
+    /* noise floor: follows a quiet room within a second, climbs only slowly while there is sound */
+    AU.lo[i]+=(r-AU.lo[i])*(r<AU.lo[i]?.05:.002);
+    /* the recent loudest, never closer than RANGE to the floor: room noise alone can't fill the bar */
+    const RANGE=.25,GATE=.07;AU.pk[i]=Math.max(r,AU.pk[i]*.997,AU.lo[i]+RANGE);
+    const v=clamp((r-AU.lo[i]-GATE)/(AU.pk[i]-AU.lo[i]-GATE)*sens,0,1.2);
     AU.env[i]=v>AU.env[i]?v:AU.env[i]*kr+v*(1-kr)}                                          /* fast up, down over Smoothing */
   const b=AU.env[0],t=performance.now()/1000;
   /* a beat: the bass well above its recent average, and at least Beat gap after the last one */
