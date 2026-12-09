@@ -1484,9 +1484,23 @@ function randAll(only){ /* only: a recipe name (tests) */
   P.seed=ri(1,99999);randLayout();randRMotion();randScribbles();randText();randColors();
   Object.assign(P,{bg:'flat',pblur:0,ptone:'mono',pdim:0,pzoom:1,ppx:0,ppy:0,pcrop:'full',grime:'none',rcol:'text'});
   const one=only&&RECIPES.find(x=>x[0]===only);
-  if(one){if(one[0]!=='Free'){P.sc[1].on=false;P.sc[2].on=false}one[1]();P.recipe=one[0]}else hybrid();
+  if(one){if(one[0]!=='Free'){P.sc[1].on=false;P.sc[2].on=false}one[1]();P.recipe=one[0]}else{hybrid();if(R()<.38)letterFill()}
   fixText();
 }
+/* the user loves letters made only of scribbles (2026-12-09, "клевый эффект когда заштрихованы буквы"): about a third of
+   the Random rolls turn scribble 1 into a letter fill (dense gesture along the letters, kept inside them, no solid title) */
+function letterFill(){
+  /* the look the user liked: a dense tangle along the letters, spilling a little (Be like me), with small variations.
+     Each tangle thread stays inside the letter it starts in, so 9–12 threads are needed or letters stay empty.
+     Writing, hatch and the draw-on motion left letters empty or flooded the page, so they are not used here */
+  const tool=pick(['cord','cord','cord','marker','crayon']),coil=R()<.2;
+  randLayer(0,{g:coil?'coil':'tangle',op:coil?3:0,tool,w:f2(tool==='cord'?rf(4,7):rf(3.5,6)),place:'letters',boxN:ri(100,120),lt:R()<.45?'spill':'in',
+    ink:R()<.8?'one':'random',ik:1,tex:f2(rf(.6,1)),mo:R()<.75?'boil':'none',ma:f2(rf(.15,.35)),drip:0,splat:0,on:true});
+  if(!coil)Object.assign(P.sc[0].p,{0:ri(9,12),1:f2(rf(1,1.3)),2:ri(25,50),3:f2(rf(.4,.8))});
+  P.sc[1].on=false;P.sc[2].on=false;
+  Object.assign(P,{tfill:'none',torder:'over',tmode:'none',grime:'none',bg:'flat',rmo:'none'});
+  if(!['giant','stack'].includes(P.tpl)){P.tpl=pick(['giant','giant','stack']);P.tstyle=TEMPLATES[P.tpl]}
+  P.tw=900;P.recipe=(P.recipe||'')+' · Letter fill'}
 /* Random is always a hybrid: every part of the poster comes from a different reference recipe,
    then one or two things mutate, so the result is not any single reference */
 const HY={col:['pal','nCol','txt','acc','grain','paper','fold'],bg:['bg','photo','pblur','ptone','pdim','pzoom','ppx','ppy','blobN','blobS','pcrop','pcy','pch','grime','gamt','gink','gscale'],
