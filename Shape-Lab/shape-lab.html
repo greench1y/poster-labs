@@ -411,7 +411,7 @@ let FONTV=0; /* bumps when web fonts arrive, so cached layers redraw with the re
 const pk=(q,a)=>a[Math.floor(q()*a.length)];
 /* the "black" of the poster: the text colour if it stands off the ground, else near-black / near-white */
 function darkInk(){const g=lumOf(P.pal[0]);return g>.5?(lumOf(P.txt)<.45?P.txt:'#111111'):(lumOf(P.txt)>.55?P.txt:'#f2f2f2')}
-const SHP_AU={on:0,amp:0,g:0,ir:0}; /* audio, one frame: how hard the reacting shapes push their own surface (in steps), which group reacts (changes on a beat), ink rotation (changes on a beat) */
+const SHP_AU={on:0,amp:0,g:0,ir:0,ph:0}; /* audio, one frame: how hard the reacting shapes push their own surface (in steps), which group reacts (changes on a beat), ink rotation (changes on a beat) */
 function inksAll(){const n=clamp(P.nCol|0,2,8),ir=SHP_AU.ir|0,rot=x=>ir&&n>2?1+((x-1+ir)%(n-1)):x,a=rot(clamp(P.sink|0,1,n-1)),b=rot(clamp(P.sink2|0,1,n-1));
   if(P.scm==='mono')return [P.pal[a]];if(P.scm==='two')return a===b?[P.pal[a]]:[P.pal[a],P.pal[b]];if(P.scm==='black')return [darkInk(),P.pal[a]];
   let o=P.pal.slice(1,n);if(ir&&o.length>1){const q=ir%o.length;o=o.slice(q).concat(o.slice(0,q))}return o.length?o:[P.txt]}
@@ -802,7 +802,8 @@ function addMotion(M,m,S,ph,k,A){const bb=CL?CL.bb:[S.x-1,S.y-1,S.x+1,S.y+1],cx=
 /* ---------- one shape, with its motions: the main one plus a second one layered on it ---------- */
 function drawShape(c,S,ph,u,inks,on){
   const k=Math.max(1,P.smk|0),mv=on&&frac(S.pha*7.31)<clamp(P.sma,0,1)+1e-6,M={dx:0,dy:0,sc:1,rot:0,shift:0,F:0};S.F=0;S.u=u;
-  if(mv){addMotion(M,P.smo,S,ph,k,clamp(P.samp,0,1.5));if(P.smo2&&P.smo2!=='none'&&P.smo2!==P.smo)addMotion(M,P.smo2,S,ph,Math.max(1,P.smk2|0),clamp(P.samp2,0,1.5))}
+  if(mv){const ph0=ph;ph=ph+(SHP_AU.ph||0); /* audio: beats push the shape motion forward (never back) */
+  addMotion(M,P.smo,S,ph,k,clamp(P.samp,0,1.5));if(P.smo2&&P.smo2!=='none'&&P.smo2!==P.smo)addMotion(M,P.smo2,S,ph,Math.max(1,P.smk2|0),clamp(P.samp2,0,1.5));ph=ph0}
   let {dx,dy,sc,rot,shift}=M;S.F=M.F;const flowing=!!M.flow,sx=M.sx||1,sy=M.sy||1;
   slotColors(S,inks,shift);S.sf=slotSurf(S);if(S.inv){const t=S.c1;S.c1=S.c2;S.c2=t} /* audio: the shape's own two colours swap (a negative) */
   c.save();c.translate(S.x+dx,S.y+dy);if(rot&&S.kit!=='pixel')c.rotate(rot);if(sc!==1||sx!==1||sy!==1)c.scale(sc*sx,sc*sy);
@@ -2064,8 +2065,8 @@ function stepPreset(k){const ids=[...(P.custom?[-1]:[]),...PRESETS.map((_,i)=>i)
 const setPlay=v=>{playing=v;$('#bPlay').textContent=v?'❚❚':'▶'};
 $('#bPlay').onclick=()=>setPlay(!playing);
 $('#scrub').oninput=e=>{setPlay(false);clock=e.target.value/1000*P.loop;dirty=true};
-const AUDIO_CAPS={"what": "the shape motion", "bassL": "Bass \u2192 motion", "hint": "Bass sets how far the shapes move: quiet music keeps the motion small, loud music pushes it past its setting (smoothed, no jitter). Every beat swaps the inks. Number, size and colours of the shapes stay as they are. The text never moves.", "beat": true, "hi": false};
-function AUDIO_FX(au,ap,set,k){if(typeof SHP_AU==='undefined')return;const T=performance.now(),Z=AUDIO_FX.z||(AUDIO_FX.z={b:0,t:T}),dt=Math.min(.1,Math.max(0,(T-Z.t)/1000));Z.t=T;const g=Math.max(0,(au.bass-.15)/.85);Z.b+=(g-Z.b)*(1-Math.exp(-dt/(g>Z.b?.06:.35)));const m=1+(.3+1.2*Z.b-1)*ap.bass;set(P,'samp',P.samp*m);set(P,'samp2',P.samp2*m);if(k.bt){const n=Math.max(2,P.nCol|0);if(n>2)set(SHP_AU,'ir',1+Math.floor(k.r(9)*(n-2)))}}
+const AUDIO_CAPS={"what": "the shape motion", "bassL": "Bass \u2192 motion", "hint": "Bass widens the shape motion, never below its setting (smoothed). Every beat pushes the motion a step forward, never back, and swaps the inks. In silence everything moves as set. Number, size and colours of the shapes stay as they are. The text never moves.", "beat": true, "hi": false};
+function AUDIO_FX(au,ap,set,k){if(typeof SHP_AU==='undefined')return;const T=performance.now(),Z=AUDIO_FX.z||(AUDIO_FX.z={b:0,t:T,bt:k.bt,to:0,o:0}),dt=Math.min(.1,Math.max(0,(T-Z.t)/1000));Z.t=T;const g=Math.max(0,(au.bass-.15)/.85);Z.b+=(g-Z.b)*(1-Math.exp(-dt/(g>Z.b?.06:.35)));const m=1+.6*Z.b*ap.bass;set(P,'samp',P.samp*m);set(P,'samp2',P.samp2*m);if(k.bt!==Z.bt){Z.to+=.12*Math.max(0,k.bt-Z.bt);Z.bt=k.bt}Z.o+=(Z.to-Z.o)*(1-Math.exp(-dt/.12));set(SHP_AU,'ph',Z.o%1);if(k.bt){const n=Math.max(2,P.nCol|0);if(n>2)set(SHP_AU,'ir',1+Math.floor(k.r(9)*(n-2)))}}
 /* audio:begin — Audio group: the sound (microphone or an audio file) drives the effect layer, never the text.
    Analyser → bass / mids / highs, each measured against the room's noise floor (a quiet room reads as silence), and beats on the bass.
    Each lab says what they do in AUDIO_FX(au,ap,set,k) just above this block: k.F scales a strength (0 → 2.6×), k.G pumps a size
