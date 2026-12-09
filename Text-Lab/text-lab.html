@@ -1627,8 +1627,8 @@ function stepPreset(k){const ids=[...(P.custom?[-1]:[]),...PRESETS.map((_,i)=>i)
 const setPlay=v=>{playing=v;$('#bPlay').textContent=v?'❚❚':'▶'};
 $('#bPlay').onclick=()=>setPlay(!playing);
 $('#scrub').oninput=e=>{setPlay(false);clock=e.target.value/1000*P.loop;dirty=true};
-const AUDIO_CAPS={"what": "echoes and doodles around the letters", "bassL": "Bass \u2192 echoes", "hint": "Bass pushes echo copies out from the title (they appear on loud bass even when Echo is off), each beat throws them to a new distance, highs add doodles. The letters themselves never move.", "beat": true, "hi": true, "hiL": "Highs \u2192 doodles"};
-function AUDIO_FX(au,ap,set,k){set(P,'echoN',Math.max(P.echoN|0,Math.round(ap.bass*au.bass*6)));set(P,'echoD',(P.echoD||.012)*k.G);if(k.bt)set(P,'echoD',P.echoD*(.6+.8*k.r(1)));set(P,'dood',(P.dood|0)+Math.round(k.H*8));}
+const AUDIO_CAPS={"what": "extrusion and smear around the letters", "bassL": "Bass \u2192 extrude", "hint": "Bass pulls a 3D extrusion out of the letters (even when Extrude is at 0), each beat swings it to a new angle, highs stretch a smear trail behind them (only with Keep sharp on). The letters themselves never move.", "beat": true, "hi": true, "hiL": "Highs \u2192 smear"};
+function AUDIO_FX(au,ap,set,k){set(P,'ext',P.ext+ap.bass*au.bass*2);if(k.bt)set(P,'extA',(P.extA+90+k.r(1)*180)%360);if(P.smearK)set(P,'smear',Math.min(.2,P.smear+k.H*.06));}
 /* audio:begin — Audio group: the sound (microphone or an audio file) drives the effect layer, never the text.
    Analyser → bass / mids / highs, each measured against the room's noise floor (a quiet room reads as silence), and beats on the bass.
    Each lab says what they do in AUDIO_FX(au,ap,set,k) just above this block: k.F scales a strength (0 → 2.6×), k.G pumps a size
