@@ -2178,8 +2178,8 @@ function stepPreset(k){const ids=[...(P.custom?[-1]:[]),...PRESETS.map((_,i)=>i)
 const setPlay=v=>{playing=v;$('#bPlay').textContent=v?'❚❚':'▶'};
 $('#bPlay').onclick=()=>setPlay(!playing);
 $('#scrub').oninput=e=>{setPlay(false);clock=e.target.value/1000*P.loop;dirty=true};
-const AUDIO_CAPS={"what": "scribbles", "bassL": "Bass \u2192 motion", "hint": "Bass makes the scribbles move harder, each beat redraws their wobble, highs roughen the strokes.", "beat": true, "hi": true, "hiL": "Highs \u2192 texture"};
-function AUDIO_FX(au,ap,set,k){(P.sc||[]).forEach((L,i)=>{set(L,'ma',L.ma*k.F);if(k.bt)set(L,'wv',clamp(L.wv*(.5+k.r(i)),0,1));set(L,'tex',Math.min(1,L.tex+k.H*.4))});}
+const AUDIO_CAPS={"what": "the scribbles", "bassL": "Bass \u2192 stroke weight", "hint": "Bass thickens the strokes (quiet is thin and faint, loud is heavy), each beat redraws every scribble in a new shape, highs add splatter and texture. The text under them never moves.", "beat": true, "hi": true, "hiL": "Highs \u2192 splatter"};
+function AUDIO_FX(au,ap,set,k){(P.sc||[]).forEach((L,i)=>{if(!L||L.on===false)return;set(L,'w',clamp(L.w*(1+(au.bass*1.9-.6)*ap.bass),.5,120));set(L,'alpha',clamp(L.alpha*(1+(au.bass*.6-.3)*ap.bass),.05,1));set(L,'ma',Math.min(1,L.ma*k.F));const G=GESTS[L.g];if(k.bt&&G)G.ps.forEach((q,n)=>{if(q[3]>=1)return;const r=q[5]||[q[1],q[2]];set(L.p,n,r[0]+(r[1]-r[0])*k.r(i*7+n))});set(L,'splat',Math.min(1,L.splat+k.H*.6));set(L,'tex',Math.min(1,L.tex+k.H*.3))});}
 /* audio:begin — Audio group: the sound (microphone or an audio file) drives the effect layer, never the text.
    Analyser → bass / mids / highs, each measured against the room's noise floor (a quiet room reads as silence), and beats on the bass.
    Each lab says what they do in AUDIO_FX(au,ap,set,k) just above this block: k.F scales a strength (0 → 2.6×), k.G pumps a size
