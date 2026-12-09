@@ -423,7 +423,8 @@ function srcOf(L){const key=L.src+'|'+P.title+'|'+P.desc+'|'+P.words;if(SRC[key]
   if(!o.chars.length)o.chars=[...'OPEN'];
   if(Object.keys(SRC).length>40)for(const k in SRC)delete SRC[k];
   return SRC[key]=o}
-function inkSet(L){const n=clamp(P.nCol|0,2,8),all=P.pal.slice(1,n);const a=P.pal[clamp(L.ink|0,1,n-1)],b=P.pal[clamp(L.ink2|0,1,n-1)];
+function inkSet(L){const n=clamp(P.nCol|0,2,8),ir=OVL_AU.ir|0,rot=x=>ir&&n>2?1+((x-1+ir)%(n-1)):x;let all=P.pal.slice(1,n);if(ir&&all.length>1){const q=ir%all.length;all=all.slice(q).concat(all.slice(0,q))}
+  const a=P.pal[rot(clamp(L.ink|0,1,n-1))],b=P.pal[rot(clamp(L.ink2|0,1,n-1))];
   if(L.cm==='two')return [a,b];if(L.cm==='mono')return [a];if(L.cm==='black'){const k=darkInk();return [k,k,a]}return all.length?all:[P.txt]}
 /* the "black" of the poster: the text colour if it stands off the ground, else near-black / near-white */
 function darkInk(){const g=lumOf(P.pal[0]);return g>.5?(lumOf(P.txt)<.45?P.txt:'#111111'):(lumOf(P.txt)>.55?P.txt:'#f2f2f2')}
@@ -631,7 +632,7 @@ const GEN={
 /* ---------- layers: cached per settings; motion = drift / rise (a tiled copy slides one way), reshuffle, flicker, pile-up ---------- */
 const SLOT=[{},{},{}];
 function pileKey(L,i,W,H){const {mo,ma,mk,blend,alpha,on,...k}=L;
-  return JSON.stringify(k)+'|'+i+'|'+W+'x'+H+'|'+P.pal.join()+P.nCol+P.txt+'|'+P.load+'|'+P.title+'|'+P.desc+'|'+P.words+'|'+FONTV+'|'+(mo==='drift'||mo==='rise'?mo:'')}
+  return JSON.stringify(k)+'|'+i+'|'+W+'x'+H+'|'+P.pal.join()+P.nCol+P.txt+'|'+P.load+'|'+P.title+'|'+P.desc+'|'+P.words+'|'+FONTV+'|'+(mo==='drift'||mo==='rise'?mo:'')+'|ir'+(OVL_AU.ir|0)}
 function hash3(a,b,s){const x=Math.sin(a*12.9898+b*78.233+s*.37)*43758.5453;return x-Math.floor(x)}
 function slotImage(L,i,ph,W,H){const s=SLOT[i],k=Math.max(1,L.mk|0);
   if(!s.cv)s.cv=document.createElement('canvas');if(s.cv.width!==W||s.cv.height!==H){s.cv.width=W;s.cv.height=H;s.key=''}
@@ -639,13 +640,14 @@ function slotImage(L,i,ph,W,H){const s=SLOT[i],k=Math.max(1,L.mk|0);
   if(L.mo==='jump'){lstep=Math.floor(ph*k*2)%(k*2);tag='j'+lstep}
   else if(L.mo==='flicker'){const n=k*6,st=Math.floor(ph*n)%n;vis=j=>hash3(j,st,L.seed)>L.ma*.6;tag='f'+st}
   else if(L.mo==='churn'){const n=k*24,st=Math.floor(ph*n)%n,q=st/n;vis=j=>frac(q*k+hash3(j,0,L.seed))<1-L.ma*.75;tag='c'+st} /* stop-motion steps: cached between them */
+  const fa=OVL_AU.f[i]??1;if(fa<1){const v0=vis;vis=j=>(!v0||v0(j))&&hash3(j,7,L.seed)<fa;tag+='|a'+fa} /* audio: quiet shows only some of the pieces, whole */
   const key=pileKey(L,i,W,H)+'|'+tag;if(s.key===key)return s;s.key=key;
   const c=s.cv.getContext('2d');c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;c.clearRect(0,0,W,H);
   const tile=L.mo==='drift'?[[-W,0],[0,0],[W,0]]:L.mo==='rise'?[[0,-H],[0,0],[0,H]]:[[0,0]];
   tile.forEach(([dx,dy])=>{c.setTransform(1,0,0,1,dx,dy);c.globalAlpha=1;try{GEN[L.g](c,pileS(L,i,W,H,lstep,vis,c),L)}catch(e){console.error(e)}});
   c.setTransform(1,0,0,1,0,0);c.globalAlpha=1;return s}
 /* ground → layers in order (blend + opacity each); the title sits under them all or between 1 and 2 when asked */
-const OVL_AU={z:[1,1,1],ox:[0,0,0],oy:[0,0,0]}; /* per-pile zoom and crop offset, set by the audio for one frame */
+const OVL_AU={f:[1,1,1],ir:0}; /* audio, one frame: share of each layer's pieces shown (in steps), ink rotation (changes on a beat) */
 function renderPile(ph,W,H){
   if(pcv.width!==W||pcv.height!==H){pcv.width=W;pcv.height=H}
   const c=pctx;c.setTransform(1,0,0,1,0,0);c.globalCompositeOperation='source-over';c.globalAlpha=1;
@@ -656,12 +658,9 @@ function renderPile(ph,W,H){
     if(tin&&i===at){c.globalCompositeOperation=P.tblend;c.drawImage(dcv,0,0);c.globalCompositeOperation='source-over'}
     if(!L.on)return;const s=slotImage(L,i,ph,W,H),k=Math.max(1,L.mk|0);
     c.globalCompositeOperation=L.blend;c.globalAlpha=L.alpha;
-    /* audio (one frame): z pumps the layer around the centre (never below 1, so no gaps), ox/oy jump it to a new crop on a beat */
-    const z=Math.max(1,OVL_AU.z[i]||1),dx=frac((L.mo==='drift'?frac(ph*k):0)+(OVL_AU.ox[i]||0))*W,dy=frac((L.mo==='rise'?frac(ph*k):0)+(OVL_AU.oy[i]||0))*H;
-    if(z!==1){c.save();c.translate(W/2,H/2);c.scale(z,z);c.translate(-W/2,-H/2)}
-    if(dx||dy){c.drawImage(s.cv,-dx,-dy);if(dx)c.drawImage(s.cv,W-dx,-dy);if(dy)c.drawImage(s.cv,-dx,H-dy);if(dx&&dy)c.drawImage(s.cv,W-dx,H-dy)}
+    if(L.mo==='drift'){const o=frac(ph*k)*W;c.drawImage(s.cv,-o,0);c.drawImage(s.cv,W-o,0)}
+    else if(L.mo==='rise'){const o=frac(ph*k)*H;c.drawImage(s.cv,0,-o);c.drawImage(s.cv,0,H-o)}
     else c.drawImage(s.cv,0,0);
-    if(z!==1)c.restore();
     c.globalCompositeOperation='source-over';c.globalAlpha=1});
 }
 /* ================= canvases & sizes ================= */
@@ -1716,8 +1715,8 @@ function stepPreset(k){const ids=[...(P.custom?[-1]:[]),...PRESETS.map((_,i)=>i)
 const setPlay=v=>{playing=v;$('#bPlay').textContent=v?'❚❚':'▶'};
 $('#bPlay').onclick=()=>setPlay(!playing);
 $('#scrub').oninput=e=>{setPlay(false);clock=e.target.value/1000*P.loop;dirty=true};
-const AUDIO_CAPS={"what": "the collage layers", "bassL": "Bass \u2192 zoom", "hint": "Bass pumps the collage layers towards you (each layer by its own amount), each beat cuts every layer to a new crop. No glitch: that lives in Noise Lab. The text on top never moves.", "beat": true, "hi": false};
-function AUDIO_FX(au,ap,set,k){(P.piles||[]).forEach((L,i)=>{if(!L||!L.on||typeof OVL_AU==='undefined')return;set(OVL_AU.z,i,1+au.bass*ap.bass*(i%2?.12:.22));if(k.bt){set(OVL_AU.ox,i,k.r(i*3+1));set(OVL_AU.oy,i,k.r(i*3+2))}});}
+const AUDIO_CAPS={"what": "the collage", "bassL": "Bass \u2192 overload", "hint": "Bass decides how much of the collage is on the sheet: quiet leaves a few pieces on clean paper, loud packs it full. Pieces come and go whole. Each beat swaps the inks, like the same collage printed in other colours. The text on top never moves.", "beat": true, "hi": false};
+function AUDIO_FX(au,ap,set,k){if(typeof OVL_AU==='undefined')return;(P.piles||[]).forEach((L,i)=>{if(!L||!L.on)return;const f=1-(1-au.bass)*.85*ap.bass;set(OVL_AU.f,i,Math.min(1,Math.ceil(f*5)/5))});if(k.bt){const n=Math.max(2,P.nCol|0);if(n>2)set(OVL_AU,'ir',1+Math.floor(k.r(9)*(n-2)))}}
 /* audio:begin — Audio group: the sound (microphone or an audio file) drives the effect layer, never the text.
    Analyser → bass / mids / highs, each measured against the room's noise floor (a quiet room reads as silence), and beats on the bass.
    Each lab says what they do in AUDIO_FX(au,ap,set,k) just above this block: k.F scales a strength (0 → 2.6×), k.G pumps a size
