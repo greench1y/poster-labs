@@ -109,6 +109,20 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
 #auMeter b{width:10px;height:10px;border-radius:50%;background:var(--line);align-self:center;margin-left:4px}
 #auMeter b.on{background:#e8402a}
 /* audio:end */
+/* detach:begin */
+#app.det{grid-template-columns:1fr;grid-template-rows:1fr;height:100vh;background:#0d0d0d}
+#app.det #view{padding:0}
+#app.det canvas{box-shadow:none;max-width:none;max-height:none}
+#app.det~#bFullX{display:none!important}
+#ctl{display:flex;flex-direction:column;height:100vh;background:var(--bg)}
+#ctl #top{flex:none;padding:10px 12px;gap:2px}
+#ctl #panel{flex:1;min-height:0;border-left:0}
+#ctl #bar{flex:none;border-top:1px solid var(--line);padding:10px 14px}
+#ctl #bFull{display:none}
+#detRow{position:sticky;top:-8px;z-index:3;display:flex;gap:6px;flex-wrap:wrap;padding:14px 20px 10px;margin:-8px 0 0;background:var(--panel);border-bottom:1px solid var(--line)}
+#detRow .hint{flex:1 0 100%;margin:2px 0 0}
+#detRow button{border:1px solid var(--trk);padding:5px 9px}
+/* detach:end */
 </style>
 </head>
 <body>
@@ -123,7 +137,6 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
       <button id="bTxt" title="Randomize the top and bottom lines">Lines <kbd>T</kbd></button>
       <button id="bCol" title="Random palette">Colors <kbd>C</kbd></button>
       <button id="bWall" title="Preview a row of static banners on a wall"><input type="checkbox" id="cWall" tabindex="-1"> Wall <kbd>V</kbd></button>
-      <button id="bFull" title="Show only the poster, full page (H or Esc to bring the panels back)">Hide panels <kbd>H</kbd></button>
       <span class="sp"></span>
       <button id="bSave" title="Save this variant to come back to it later">★ Save</button>
       <button id="bPng">PNG ×2</button>
@@ -149,7 +162,7 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
    lines at the top and bottom sit outside the ribbons (as in Typewriter Lab). */
 
 /* ================= basics ================= */
-const $=s=>document.querySelector(s);
+const $=s=>document.querySelector(s)||(window.__ctlDoc&&window.__ctlDoc.querySelector(s));
 const TAU=Math.PI*2, CAP=.72;
 const clamp=(v,a=0,b=1)=>Math.max(a,Math.min(b,v));
 const R=Math.random, ri=(a,b)=>a+Math.floor(R()*(b-a+1)), rf=(a,b)=>a+R()*(b-a), pick=a=>a[Math.floor(R()*a.length)];
@@ -1437,7 +1450,7 @@ function auTick(dt){
   /* a beat: the bass well above its recent average, and at least Beat gap after the last one */
   if(b>AU.avg*1.25+.12&&b>.35&&t-AU.last>ap.gap){AU.beats++;AU.last=t;AU.flash=1}
   const ka=Math.exp(-dt/.24);AU.avg=AU.avg*ka+b*(1-ka);AU.flash*=Math.exp(-dt/.1);
-  const m=document.getElementById('auMeter');
+  const m=$('#auMeter');
   if(m){for(let i=0;i<3;i++)m.children[i].style.height=Math.round(3+97*Math.min(1,AU.env[i]))+'%';m.children[3].classList.toggle('on',AU.flash>.3)}
 }
 /* its own loop: analyse every frame and redraw while the sound is on (also when the timeline is paused) */
@@ -1452,7 +1465,7 @@ function auTick(dt){
   try{return R0.apply(this,a)}finally{for(let i=undo.length-1;i>=0;i--){const [o,kk,v]=undo[i];o[kk]=v}}}}
 function audioSection(){
   const ap=auP(),caps=AUDIO_CAPS;
-  const d=sec('audio','Audio',{on:[AU,'want'],tag:AU.live?(ap.src==='mic'?'Microphone':AU.name||'File'):''});
+  const d=sec('audio','Audio reactive',{on:[AU,'want'],tag:AU.live?(ap.src==='mic'?'Microphone':AU.name||'File'):''});
   d.querySelector('summary input.hdr').addEventListener('input',()=>{AU.want?auStart():(auStop(),buildUI())});
   cSel(d,ap,'src',[['mic','Microphone'],['file','Audio file']],'Source',()=>{if(AU.want)auStart();else buildUI()});
   if(ap.src==='file'){const b=el('button',{textContent:AU.name?'Replace audio…':'Load audio…',title:'An audio file that plays with the timeline'});b.onclick=()=>fAud.click();
@@ -1495,13 +1508,95 @@ requestAnimationFrame(frame);
     if(v&&!d.fullscreenElement&&el.requestFullscreen)el.requestFullscreen().catch(()=>{});
     if(!v&&d.fullscreenElement&&d.exitFullscreen)d.exitFullscreen().catch(()=>{})}
   document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&on)setFullPage(false)});
-  q('bFull').onclick=()=>setFullPage(true);q('bFullX').onclick=()=>setFullPage(false);
+  if(q('bFull'))q('bFull').onclick=()=>setFullPage(true);q('bFullX').onclick=()=>setFullPage(false);
   q('view').addEventListener('dblclick',e=>{if(on&&e.target.id!=='wall')setFullPage(false)});
   window.addEventListener('keydown',e=>{
     if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable||e.metaKey||e.ctrlKey||e.altKey)return;
     if(e.key==='h'||e.key==='H'){e.preventDefault();setFullPage(!on)}else if(e.key==='Escape'&&on)setFullPage(false)});
 })();
 /* full page:end */
+/* ===== detach:begin — "Controls ⧉": the top bar, panel, timeline bar and toast move into their own window, the poster window keeps only
+   the canvas, scaled to fit (drag it to the projector, H or a click on the poster for browser fullscreen). The moved nodes keep their
+   handlers (same page, same JS), so nothing else needs to know. Closing the controls window, or "Attach panel", puts everything back. After a reload (opening a saved variant) the controls window is found again by name. Self-contained;
+   the lab only needs `$` to look in the controls window too (see port-detach.py). */
+(()=>{
+  const q=id=>document.getElementById(id),app=q('app'),stage=q('stage'),view=q('view');
+  const top=q('top'),bar=q('bar'),panel=q('panel'),toastEl=q('toast'),files=[...document.querySelectorAll('input[type=file]')];
+  const NAME='labctl-'+location.pathname.replace(/\W+/g,'-'),FLAG='labdet:'+NAME;
+  const D0={alert:window.alert,confirm:window.confirm,prompt:window.prompt};
+  let W=null,raf=0,unloading=false,SD=null;
+  function fit(){
+    if(!W)return;
+    const c=['wall','cv'].map(q).find(x=>x&&getComputedStyle(x).display!=='none');
+    if(c&&c.width){const s=Math.min(innerWidth/c.width,innerHeight/c.height),w=Math.floor(c.width*s)+'px',h=Math.floor(c.height*s)+'px';
+      if(c.style.width!==w)c.style.width=w;if(c.style.height!==h)c.style.height=h}
+    raf=requestAnimationFrame(fit)}
+  function connect(w){
+    W=w;const d=w.document;w.__labCtl=true;window.__ctlDoc=d;
+    d.head.replaceChildren();d.body.replaceChildren();d.body.className='';
+    d.documentElement.lang=document.documentElement.lang;d.title=document.title+' · controls';
+    document.querySelectorAll('style,link[rel=stylesheet],link[rel=preconnect]').forEach(n=>d.head.append(n.cloneNode(true)));
+    const wrap=d.createElement('div');wrap.id='ctl';
+    wrap.append(top,panel,bar);
+    d.body.append(wrap,toastEl,...files);
+    app.classList.add('det');cancelAnimationFrame(raf);fit();renderRow();
+    window.alert=m=>w.alert(m);window.confirm=m=>w.confirm(m);window.prompt=(m,v)=>w.prompt(m,v);
+    w.addEventListener('keydown',e=>{
+      if(/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.target.isContentEditable||e.metaKey||e.ctrlKey||e.altKey||e.key==='h'||e.key==='H')return;
+      if(e.key===' ')e.preventDefault();
+      window.dispatchEvent(new KeyboardEvent('keydown',{key:e.key,code:e.code,shiftKey:e.shiftKey,bubbles:true,cancelable:true}))});
+    w.addEventListener('pagehide',()=>{if(!unloading)attach()});
+    try{sessionStorage.setItem(FLAG,'1')}catch(e){}
+    dirty=true}
+  function attach(){
+    if(!W)return;const w=W;W=null;cancelAnimationFrame(raf);delete window.__ctlDoc;
+    stage.insertBefore(top,view);stage.insertBefore(bar,view.nextSibling);app.append(panel);document.body.append(toastEl,...files);
+    app.classList.remove('det');renderRow();['cv','wall'].map(q).forEach(x=>{if(x)x.style.width=x.style.height=''});
+    Object.assign(window,D0);try{sessionStorage.removeItem(FLAG)}catch(e){}
+    try{w.close()}catch(e){}dirty=true}
+  function detach(sc){
+    if(W){W.focus();return}
+    if(window.getScreenDetails&&!SD)try{getScreenDetails().then(d=>{SD=d},()=>{})}catch(e){}
+    const L=(sc&&sc.availLeft!=null?sc.availLeft:0)+24,T=(sc&&sc.availTop!=null?sc.availTop:0)+40;
+    const w=window.open('',NAME,'popup=yes,width=440,height='+Math.min((sc&&sc.availHeight)||screen.availHeight||900,980)+',left='+L+',top='+T);
+    if(!w){toast('The browser blocked the new window: allow pop-ups for this page and press the button again');return}
+    connect(w);try{w.focus()}catch(e){}}
+  /* the buttons live in a row at the top of the panel (the panel is rebuilt by buildUI, so the row is put back whenever it goes) */
+  const row=document.createElement('div');row.id='detRow';
+  function mk(id,text,title,fn){const b=document.createElement('button');b.id=id;b.textContent=text;b.title=title;if(fn)b.onclick=fn;return b}
+  function renderRow(){
+    row.replaceChildren();
+    if(!W)row.append(mk('bDet','Detach controls ⧉','Move the controls to their own window (for a projector or a second screen)',()=>detach()));
+    else{      const h=document.createElement('div');h.className='hint';h.textContent='Click the poster to make it full screen';
+      row.append(mk('bAtt','Attach panel ⧉','Put the controls back into the poster window',attach),h)}}
+  const putRow=()=>{if(panel.firstChild!==row)panel.prepend(row)};
+  new MutationObserver(putRow).observe(panel,{childList:true});renderRow();putRow();
+  /* full screen: the poster goes to the screen that does not hold the controls window (when the browser lets us see the screens), else stays where it is */
+  function pick(){
+    try{if(!SD||!W)return;const x=W.screenX+W.outerWidth/2,y=W.screenY+W.outerHeight/2,
+      has=s=>x>=s.left&&x<s.left+s.width&&y>=s.top&&y<s.top+s.height,o=SD.screens.filter(s=>!has(s));
+      return o.find(s=>!s.isInternal)||o[0]}catch(e){}}
+  const fs=()=>{const de=document.documentElement;if(document.fullscreenElement)return document.exitFullscreen();
+    const sc=pick();return de.requestFullscreen&&de.requestFullscreen(sc?{screen:sc}:undefined).catch(()=>de.requestFullscreen().catch(()=>{}))};
+  window.__labReconnect=w=>{if(!W&&w&&!w.closed)connect(w)};
+  /* the poster window: H or a click on the poster → browser fullscreen (the full-page view is not needed here) */
+  window.addEventListener('keydown',e=>{if(!W||(e.key!=='h'&&e.key!=='H')||/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)||e.metaKey||e.ctrlKey||e.altKey)return;
+    e.stopImmediatePropagation();e.preventDefault();fs()},true);
+  view.addEventListener('click',e=>{if(W&&e.target.id!=='wall')fs()});
+  /* a reload (opening a saved variant): the controls window waits and is picked up again by the new page */
+  window.addEventListener('pagehide',()=>{
+    if(!W)return;unloading=true;
+    const d=W.document,o=d.createElement('div');o.id='ctlWait';
+    o.setAttribute('style','position:fixed;inset:0;z-index:99;display:grid;place-items:center;text-align:center;background:var(--bg);color:var(--tx);font:13px/1.5 sans-serif;cursor:pointer');
+    o.setAttribute('onclick','opener&&opener.__labReconnect&&opener.__labReconnect(window)');
+    o.innerHTML='<div>The poster window is reloading…<br><small style="color:var(--mut)">If this stays, click here to reconnect.</small></div>';
+    d.body.append(o)});
+  /* on file:// every document has its own opaque origin, so the old controls window cannot be reached: it is closed and the controls stay here */
+  try{if(sessionStorage.getItem(FLAG)){const w=window.open('',NAME);let ok=false;
+    try{ok=!!(w&&w!==window&&w.__labCtl)}catch(e){}
+    if(ok)connect(w);else{if(w&&w!==window)try{w.close()}catch(e){}sessionStorage.removeItem(FLAG);toast('The controls are back in this window: press Controls ⧉ to detach them again')}}}catch(e){}
+})();
+/* ===== detach:end */
 </script>
 </body>
 </html>
