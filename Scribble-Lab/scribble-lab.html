@@ -1504,11 +1504,11 @@ function randAll(only){ /* only: a recipe name (tests) */
   P.seed=ri(1,99999);randLayout();randRMotion();randScribbles();randText();randColors();
   Object.assign(P,{bg:'flat',pblur:0,ptone:'mono',pdim:0,pzoom:1,ppx:0,ppy:0,pcrop:'full',grime:'none',rcol:'text'});
   const one=only&&RECIPES.find(x=>x[0]===only);
-  if(one){if(one[0]!=='Free'){P.sc[1].on=false;P.sc[2].on=false}one[1]();P.recipe=one[0]}else{hybrid();if(R()<.2)letterFill()}
+  if(one){if(one[0]!=='Free'){P.sc[1].on=false;P.sc[2].on=false}one[1]();P.recipe=one[0]}else{hybrid();if(R()<.1)letterFill()}
   fixText();
 }
-/* the user loves letters made only of scribbles (2026-12-09, "клевый эффект когда заштрихованы буквы"): about a fifth of
-   the Random rolls (a third was too often, 2026-12-10) turn scribble 1 into a letter fill (dense gesture along the letters, kept inside them, no solid title) */
+/* the user loves letters made only of scribbles (2026-12-09, "клевый эффект когда заштрихованы буквы"): about a tenth of
+   the Random rolls (a third, then a fifth were too often, 2026-12-10) turn scribble 1 into a letter fill (dense gesture along the letters, kept inside them, no solid title) */
 function letterFill(){
   /* the look the user liked: a dense tangle along the letters, spilling a little (Be like me), with small variations.
      A tangle thread normally stays inside the letter it starts in and leaves the others empty; with cross=1 it runs across
