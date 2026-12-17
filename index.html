@@ -22,6 +22,9 @@ section[hidden]{display:none}
 .meta{color:var(--mu);max-width:520px}
 .meta a{color:var(--ac);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .meta a:hover{text-decoration-thickness:2px}
+.meta .tools{margin-top:10px}
+.meta a.tool{display:inline-flex;align-items:center;gap:7px;color:var(--mu);text-decoration:none}
+.meta a.tool:hover{color:var(--ac)}
 section{max-width:1600px;margin:0 auto 48px}
 .ghead{display:flex;align-items:baseline;gap:16px;flex-wrap:wrap;margin:0 0 16px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .ghead h3{margin:0;font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:var(--ac)}
@@ -93,7 +96,11 @@ for(const [title,sub,labs] of GROUPS){
   }
   root.appendChild(sec);
 }
-{const m=document.getElementById('meta');m.textContent=GROUPS[0][1]+' ';m.append('Want to test or present a font? ');const l=document.createElement('a');l.href='https://greench1y.github.io/type-tools/';l.textContent='Type Tools →';m.append(l);}
+{const m=document.getElementById('meta');m.textContent=GROUPS[0][1]+' ';m.append('Want to test or present a font? ');const l=document.createElement('a');l.href='https://greench1y.github.io/type-tools/';l.textContent='Type Tools →';m.append(l);
+  /* Showcase is a tool for presenting, not a poster lab: a small link, not a card */
+  const s=document.createElement('a');s.className='tool';s.href='Showcase-Lab/showcase-lab.html';s.title='Showcase Lab: your saved posters as one animated carousel cover (MP4) + every poster as a slide';
+  s.innerHTML='<svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="6" y="3.5" width="8" height="11" rx=".5"/><path d="M3.5 5.5v7M16.5 5.5v7"/><path d="M8 17.5h4"/></svg>Showcase: saved posters → a carousel post';
+  const sp=document.createElement('div');sp.className='tools';sp.append(s);m.append(sp);}
 </script>
 </body>
 </html>

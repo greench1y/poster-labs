@@ -81,6 +81,10 @@ textarea{height:80px;resize:vertical}
 #detRow .hint{flex:1 0 100%;margin:2px 0 0}
 #detRow button{border:1px solid var(--trk);padding:5px 9px}
 /* detach:end */
+/* home link */
+#top .home{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin:0 4px 0 -6px;flex:none;border-radius:6px;color:var(--mut);vertical-align:middle;text-decoration:none}
+#top .home:hover{color:var(--tx);background:var(--hov)}
+#top .logo{display:inline-flex;align-items:center}
 </style>
 </head>
 <body>
@@ -89,6 +93,7 @@ textarea{height:80px;resize:vertical}
     <div id="top">
       <div class="tabs" id="tabs"></div>
       <div class="acts">
+        <a class="home" href="../index.html" title="All labs"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></a>
         <button id="bPhoto">Upload photo</button>
         <button id="bRemix">Remix</button>
         <button id="bRand">Random</button>

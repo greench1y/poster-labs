@@ -124,13 +124,17 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
 #detRow .hint{flex:1 0 100%;margin:2px 0 0}
 #detRow button{border:1px solid var(--trk);padding:5px 9px}
 /* detach:end */
+/* home link */
+#top .home{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;margin:0 4px 0 -6px;border-radius:6px;color:var(--mut);vertical-align:middle;text-decoration:none}
+#top .home:hover{color:var(--tx);background:var(--hov)}
+#top .logo{display:inline-flex;align-items:center}
 </style>
 </head>
 <body>
 <div id="app">
   <div id="stage">
     <div id="top">
-      <div class="logo">Creature Lab</div><span class="build">r55</span>
+      <div class="logo"><a class="home" href="../index.html" title="All labs"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></a>Creature Lab</div><span class="build">r55</span>
       <button id="bAll" title="Randomize everything except text">Random <kbd>R</kbd></button>
       <button id="bRmx" title="Same creature, small inner changes: line density, weight, part colours, motion nuance">Remix <kbd>X</kbd></button>
       <button id="bCre" title="New creature: body, face, proportions">Creature <kbd>K</kbd></button>
@@ -1644,6 +1648,7 @@ function cFont(d,key,map,target,vals){
    (no per-lab loader to maintain). Needs from the lab: LSKEY, P, saveH, openS, sec, el, $, render, phase, cv, dlFile, toast, buildUI. */
 const SVLAB=LSKEY.replace(/\.v\d+$/,''),SVKEY=SVLAB+'.saved.v1',SVCUR=SVKEY+'.cur';
 let SV=[],curVar=null,svBase='';
+try{if(sessionStorage.getItem(SVKEY+'.open')){sessionStorage.removeItem(SVKEY+'.open');openS.add('saved')}}catch(e){}
 try{const a=JSON.parse(localStorage.getItem(SVKEY)||'[]');if(Array.isArray(a))SV=a.filter(v=>v&&v.id&&v.P&&typeof v.P==='object')}catch(e){}
 try{const c=localStorage.getItem(SVCUR);if(SV.some(v=>v.id===c))curVar=c}catch(e){}
 function svStore(){try{localStorage.setItem(SVKEY,JSON.stringify(SV));return true}catch(e){alert('Could not store the variant: the browser storage is full. Export your variants to a file and delete some.');return false}}
@@ -1656,30 +1661,60 @@ function svThumb(){
   t.getContext('2d').drawImage(cv,0,0,t.width,t.height);
   return t.toDataURL('image/jpeg',.72);
 }
+/* Showcase: every saved variant is also a full-size PNG in the shared poster collection (IndexedDB posterlabs/collection,
+   one per origin: the site or the local server), which Showcase Lab reads for a carousel post. Variants saved before this,
+   or imported from a file, have no PNG until they are opened and updated. */
+const SVC_BC=('BroadcastChannel' in window)?new BroadcastChannel('posterlabs-collection'):null,svcId=v=>SVLAB+':'+v.id;
+function svcDb(){return new Promise((res,rej)=>{let r;try{r=indexedDB.open('posterlabs',1)}catch(e){rej(e);return}
+  r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('collection'))r.result.createObjectStore('collection',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+async function svcTx(fn){const db=await svcDb();return new Promise((res,rej)=>{const tx=db.transaction('collection','readwrite'),st=tx.objectStore('collection');let out;
+  Promise.resolve(fn(st,v=>{out=v})).catch(rej);tx.oncomplete=()=>{try{SVC_BC&&SVC_BC.postMessage({type:'changed'})}catch(e){}res(out)};tx.onerror=()=>rej(tx.error)})}
+const svcDel=ids=>svcTx(st=>ids.forEach(i=>st.delete(i))).catch(()=>{});
+const svcRename=v=>svcTx(st=>{const q=st.get(svcId(v));q.onsuccess=()=>{if(q.result){q.result.name=v.name;st.put(q.result)}}}).catch(()=>{});
+let svcBusy=Promise.resolve();
+function svcCapture(v){return svcBusy=svcBusy.then(async()=>{
+  if(typeof renderK==='undefined'||typeof ensureSize!=='function')return false;
+  while(exporting)await new Promise(r=>setTimeout(r,100));
+  exporting=true;let blob=null,W=0,H=0;
+  try{renderK=1;ensureSize();const ph=phase();if(typeof needsWarm==='function'&&needsWarm())await warm(ph,30,$('#bPng'),'PNG');render(ph,1/30);
+    W=cv.width;H=cv.height;blob=await new Promise(r=>cv.toBlob(r,'image/png'))}
+  catch(e){console.warn('Showcase capture failed',e)}
+  finally{renderK=null;exporting=false;ensureSize();dirty=true}
+  if(!blob)return false;
+  try{await svcTx(st=>{const q=st.get(svcId(v));q.onsuccess=()=>{const o=q.result;
+    st.put({id:svcId(v),t:v.t,ord:o?o.ord:Date.now(),off:o?o.off:false,lab:document.title.replace(/\s*·.*$/,''),labKey:SVLAB,vid:v.id,name:v.name,w:W,h:H,blob})}});return true}
+  catch(e){console.warn('Showcase store failed',e);return false}})}
+function svClear(){if(!SV.length)return;
+  if(!confirm(`Delete all ${SV.length} saved variants of this lab? Their posters leave Showcase too. This cannot be undone.`))return;
+  const ids=SV.map(svcId);SV=[];svSetCur(null);svStore();svcDel(ids);buildUI();toast('Saved variants cleared')}
+function svShowcase(){const u=new URL('../Showcase-Lab/showcase-lab.html',location.href).href;const w=window.open(u,'showcase-lab');if(w)try{w.focus()}catch(e){}}
 function svName(){let n=0;SV.forEach(v=>{const m=/^Variant (\d+)$/.exec(v.name);if(m)n=Math.max(n,+m[1])});return 'Variant '+(n+1)}
 function svSave(){
   const v={id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),name:svName(),t:Date.now(),thumb:svThumb(),P:svSnap()};
   SV.unshift(v);if(!svStore()){SV.shift();return}
   svSetCur(v.id);svBase=JSON.stringify(v.P);openS.add('saved');buildUI();toast('Saved: '+v.name);
+  svcCapture(v).then(ok=>{if(ok)toast('Saved: '+v.name+' · in Showcase')});
 }
 function svUpdate(){
   const v=SV.find(x=>x.id===curVar);if(!v)return;
   const old={thumb:v.thumb,P:v.P,t:v.t};v.thumb=svThumb();v.P=svSnap();v.t=Date.now();
   if(!svStore()){Object.assign(v,old);return}
   svBase=JSON.stringify(v.P);buildUI();toast('Updated: '+v.name);
+  svcCapture(v);
 }
 function svLoad(v){
   const cur=SV.find(x=>x.id===curVar);
   if(cur&&cur!==v&&JSON.stringify(svSnap())!==svBase&&!confirm('«'+cur.name+'» has unsaved changes. Open «'+v.name+'» anyway?'))return;
   clearTimeout(saveH); /* a pending autosave must not overwrite the variant */
   try{localStorage.setItem(LSKEY,JSON.stringify(v.P));svSetCur(v.id)}catch(e){alert('Could not open the variant: '+(e&&e.message||e));return}
+  try{sessionStorage.setItem(SVKEY+'.open','1')}catch(e){} /* keep the group open after the reload */
   location.reload();
 }
 function svDelete(v){
   if(!confirm('Delete «'+v.name+'»? This cannot be undone.'))return;
-  SV=SV.filter(x=>x!==v);if(curVar===v.id)svSetCur(null);svStore();buildUI();
+  SV=SV.filter(x=>x!==v);if(curVar===v.id)svSetCur(null);svStore();svcDel([svcId(v)]);buildUI();
 }
-function svRename(v){const n=prompt('Name',v.name);if(n==null)return;v.name=n.trim()||v.name;svStore();buildUI()}
+function svRename(v){const n=prompt('Name',v.name);if(n==null)return;v.name=n.trim()||v.name;svStore();svcRename(v);buildUI()}
 function svExport(){
   if(!SV.length)return;
   dlFile(new Blob([JSON.stringify({app:SVLAB,v:1,items:SV})],{type:'application/json'}),SVLAB+'-variants-'+new Date().toISOString().slice(0,10)+'.json');
@@ -1705,6 +1740,8 @@ function savedSection(){
   if(cur){const u=el('button',{textContent:'Update «'+(cur.name.length>14?cur.name.slice(0,13)+'…':cur.name)+'»',title:'Overwrite the opened variant with the current state'});u.onclick=svUpdate;bar.append(u)}
   const ex=el('button',{textContent:'Export file',title:'Download all variants as a .json file'});ex.disabled=!SV.length;ex.onclick=svExport;bar.append(ex);
   const im=el('button',{textContent:'Import file',title:'Add variants from a .json file'});im.onclick=()=>$('#fVar').click();bar.append(im);
+  const cl=el('button',{textContent:'Clear all',title:'Delete every saved variant of this lab (and its poster in Showcase)'});cl.disabled=!SV.length;cl.onclick=svClear;bar.append(cl);
+  const sc=el('button',{textContent:'Showcase ↗',title:'Open Showcase Lab: your saved posters as one carousel post'});sc.onclick=svShowcase;bar.append(sc);
   d.append(bar);
   if(!SV.length){d.append(el('div',{className:'sv-empty',textContent:'Nothing saved yet. Press ★ Save when a variant is good: it comes back here with a preview, and a click opens it for further work.'}));return}
   const g=el('div',{className:'sv-grid'});
@@ -1716,7 +1753,7 @@ function savedSection(){
     c.onclick=()=>svLoad(v);c.append(nm,x);g.append(c);
   });
   d.append(g);
-  d.append(el('div',{className:'hint',textContent:'Variants live in this browser. Export a file to keep a backup or move them to another computer. A font you loaded from a file is not saved: the variant falls back to the default font.'}));
+  d.append(el('div',{className:'hint',textContent:'Every saved variant also goes to Showcase Lab as a full-size poster for a carousel post. Variants live in this browser. Export a file to keep a backup or move them to another computer. A font you loaded from a file is not saved: the variant falls back to the default font.'}));
 }
 $('#bSave').onclick=svSave;
 svBase=JSON.stringify(svSnap()); /* the clean state of the opened variant, to tell unsaved changes */
