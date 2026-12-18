@@ -204,7 +204,7 @@ function modeDefs(m){const o={};MODES[m].par.forEach(p=>o[p[0]]=p[5]);return o}
 const DEF={fmt:'4:5',q:.75,xk:1,fps:30,mq:.2,seed:1,
   mode:'carousel',mp:{},zoom:1,
   cam:{tilt:10,yaw:0,fov:30,drift:0},
-  mot:{spp:2.2,sw:.4,ease:'smooth',mb:6,shut:1},
+  mot:{spp:2.4,sw:.65,swv:2,ease:'smooth',mb:6,shut:1},
   sty:{rad:0,frame:0,fcol:'#ffffff',sh:0,soft:.5,refl:0,side:.35,fog:.15,gloss:0},
   bg:{type:'solid',c1:'#141416',c2:'#0b0b0c',blur:.6,dim:.25,grain:.05},
   slide:{fit:'fit',margin:.08,cover:'mp4'}};
@@ -217,7 +217,7 @@ try{const s=JSON.parse(localStorage.getItem(LSKEY)||'null');if(s&&typeof s==='ob
   for(const m in MODES)P.mp[m]=Object.assign(modeDefs(m),(s.mp||{})[m]||{});
   if(!FORMATS[P.fmt])P.fmt=DEF.fmt;if(!MODES[P.mode])P.mode=DEF.mode;if(!EASE[P.mot.ease])P.mot.ease='smooth';
   P.bg.type='solid';
-  P.sty.rad=0;P.sty.gloss=0;P.sty.sh=0;if(!(P.mot.sw>0))P.mot.sw=.4;
+  P.sty.rad=0;P.sty.gloss=0;P.sty.sh=0;if(!(P.mot.sw>0)||P.mot.swv!==2){P.mot.sw=Math.max(P.mot.sw||0,.65);P.mot.spp=Math.max(P.mot.spp,2.4);P.mot.swv=2} /* 2026-12-18: transitions a bit slower, once */
   if(!['fit','fill','original'].includes(P.slide.fit))P.slide.fit='fit';if(!['mp4','png','both'].includes(P.slide.cover))P.slide.cover='mp4';
 }}catch(e){P=deep(DEF)}
 let saveH=0;function saveSoon(){clearTimeout(saveH);saveH=setTimeout(()=>{try{localStorage.setItem(LSKEY,JSON.stringify(P))}catch(e){}},300)}
@@ -559,7 +559,7 @@ function rp(p){const r=p[6]||[p[2],p[3]];let v=rnd(r[0],r[1]);if(p[4]>=1)v=Math.
 function randLayout(){P.mode=wpick(MODE_W);const o={};MODES[P.mode].par.forEach(p=>o[p[0]]=rp(p));P.mp[P.mode]=o;P.zoom=+rnd(.88,1.08).toFixed(2);P.seed=Math.floor(Math.random()*1e5);randCamera()}
 function randCamera(){const t=MODES[P.mode].tilt;P.cam.tilt=Math.round(rnd(t[0],t[1]));P.cam.yaw=Math.random()<.3?Math.round(rnd(-25,25)):0;P.cam.fov=Math.round(rnd(20,48));P.cam.drift=Math.random()<.3?+rnd(.2,1).toFixed(2):0}
 function randMotion(){P.mot.ease=wpick({smooth:3,expo:2.5,back:1.5,snap:1.5,linear:P.mode==='columns'||P.mode==='helix'||P.mode==='fly'||P.mode==='carousel'?1.5:.3});
-  P.mot.sw=+rnd(.28,.55).toFixed(2);P.mot.spp=+rnd(1.8,2.8).toFixed(1);P.mot.mb=Math.round(rnd(4,8));P.mot.shut=+rnd(.6,1.4).toFixed(2);randCamera()}
+  P.mot.sw=+rnd(.5,.85).toFixed(2);P.mot.spp=+rnd(2,3).toFixed(1);P.mot.mb=Math.round(rnd(4,8));P.mot.shut=+rnd(.6,1.4).toFixed(2);randCamera()}
 function randStyle(){const S=P.sty;S.rad=0;S.frame=Math.random()<.25?+rnd(.015,.045).toFixed(3):0;S.fcol=pick(['#ffffff','#ffffff','#f4f1ea','#111111']);
   S.sh=0;S.refl=0;S.side=+rnd(.15,.6).toFixed(2);
   S.fog=+rnd(0,.4).toFixed(2);S.gloss=0}
