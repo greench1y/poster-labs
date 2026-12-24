@@ -182,6 +182,8 @@ const BGT={solid:'Solid',studio:'Studio (wall + floor)',grad:'Gradient',radial:'
 const PALS=[['#141416','#070708'],['#0b0b0c','#000000'],['#000000','#000000'],['#1d3bff','#0f22a8'],['#e8402a','#9e2414'],['#ffd400','#c79f00'],['#ff5fa2','#c23577'],['#5b2bff','#3416b8'],['#00a86b','#007a4d'],['#ff6a13','#c24c05']]; /* clean only: neutral blacks and pure saturated colours, no muddy tones */
 
 const MODES={
+  spiral:{name:'Spiral around the big one',multi:true,lens:true,par:[['pt','Per turn',2.5,8.5,.5,3.5,[3.5,3.5]],['rad','Radius',.4,2.5,.01,.95,[.8,1.15]],['pitch','Row height',.8,2.2,.01,1.15,[1.02,1.3]],['bend','Bend',0,1,.01,.55,[.3,.8]],['dir','Other way round',0,1,1,0]],tilt:[-4,4]},
+  vortex:{name:'Vortex, posters fly out',multi:true,lens:true,par:[['turn','Turn per poster',20,170,1,75,[55,140]],['spr','Spread',.3,1.6,.01,.85,[.7,1.1]],['dz','Depth step',.2,2,.01,.7,[.5,1]],['cnt','Posters ahead',3,14,1,8,[6,10]],['bend','Bend',0,1,.01,.4,[0,.7]]],tilt:[0,0]},
   wall:{name:'Wall, zoom into each',multi:true,flat:true,par:[['gap','Gap',0,.4,.01,.08,[.03,.14]],['fill','Close-up size',.5,1,.01,.92,[.8,.96]]],tilt:[0,0]},
   gather:{name:'Grid gathers into a pile',multi:true,flat:true,par:[['gap','Gap',0,.4,.01,.08,[.03,.14]],['fill','Pile size',.4,1,.01,.8,[.7,.88]],['messy','Messy pile',0,1,.01,.3,[0,.7]]],tilt:[0,0]},
   strips:{name:'Accordion strips',multi:true,flat:true,par:[['axis','Direction',0,1,1,0,[0,1]],['open','Open size',.3,.9,.01,.56,[.45,.68]],['gap','Gap',0,.04,.001,.008,[0,.016]],['mar','Margin',0,.12,.005,0,[0,.06]]],tilt:[0,0]},
@@ -210,7 +212,7 @@ const MODES={
   zoom:{name:'Zoom through',par:[['k','Zoom step',1.6,5,.01,2.6,[2,3.4]],['rot','Twist',0,1,.01,0,[0,.5]]],tilt:[0,0]},
 };
 const FX=['Mixed (different each time)','Dissolve','Soft wipe','Falling slices','Pixelate','Iris','Glitch','Noise burn','Liquid','Zoom blur','Blinds','Tile flip','Push','Accordion','Dots','Displace','RGB delay'];
-const MODE_W={wall:3,gather:3,strips:3.5,tiles:3,bento:3.5,orbit:3,shuffle:2.5,cascade:2.5,wheel:3.5,ring:3.5,book:3.5,globe:2.5,carousel:3,coverflow:3,slider:2,stack:2,fan:2,grid:2,columns:3,prism:1.5,helix:1.5,fly:1.5,flip:1.2,line:2.5,morph:4,zoom:1.5};
+const MODE_W={spiral:5,vortex:4,wall:3,gather:3,strips:3.5,tiles:3,bento:3.5,orbit:3,shuffle:2.5,cascade:2.5,wheel:3.5,ring:3.5,book:3.5,globe:2.5,carousel:3,coverflow:3,slider:2,stack:2,fan:2,grid:2,columns:3,prism:1.5,helix:1.5,fly:1.5,flip:1.2,line:2.5,morph:4,zoom:1.5};
 const MANY=v=>!!v.multi||[MODES.grid,MODES.columns,MODES.helix,MODES.fan,MODES.fly].includes(v);
 function modeDefs(m){const o={};MODES[m].par.forEach(p=>o[p[0]]=p[5]);return o}
 
@@ -219,6 +221,7 @@ const DEF={fmt:'4:5',q:.75,xk:1,fps:30,mq:.2,seed:1,
   cam:{tilt:10,yaw:0,fov:30,drift:0},
   mot:{spp:2.4,sw:.65,swv:2,ease:'smooth',mb:6,shut:1},
   sty:{rad:0,frame:0,fcol:'#ffffff',sh:0,soft:.5,refl:0,side:.35,fog:.15,gloss:0},
+  lens:{dist:0,rgb:0,start:.5},
   bg:{type:'solid',c1:'#141416',c2:'#0b0b0c',blur:.6,dim:.25,grain:.05},
   slide:{fit:'fit',margin:.08,cover:'mp4'}};
 for(const m in MODES)DEF.mp[m]=modeDefs(m);
@@ -276,11 +279,11 @@ void main(){vec3 c=uC1;
   else if(uType==4){float h=smoothstep(uHor-.02,uHor+.22,1.-vUV.y);c=mix(uC1,uC2,h);}
   o=vec4(clamp(c,0.,1.),1.);}`;
 const VS_P=`#version 300 es
-in vec2 aP;uniform mat4 uMVP;uniform vec2 uSize;uniform float uPad;out vec2 vL;
-void main(){vec2 l=aP*(uSize+2.*uPad);vL=l;gl_Position=uMVP*vec4(l,0.,1.);}`;
+in vec2 aP;uniform mat4 uMVP;uniform vec2 uSize;uniform float uPad,uBend;out vec2 vL;
+void main(){vec2 l=aP*(uSize+2.*uPad);vL=l;vec3 q=vec3(l,0.);if(abs(uBend)>1e-4)q=vec3(sin(l.x*uBend)/uBend,l.y,(cos(l.x*uBend)-1.)/uBend);gl_Position=uMVP*vec4(q,1.);}`;
 const FS_P=`#version 300 es
 precision highp float;in vec2 vL;out vec4 o;
-uniform sampler2D uTex;uniform vec2 uSize;uniform float uTA,uRad,uFrame,uAlpha,uDim,uFace,uGloss,uGlossP,uMode,uSoft,uRefl,uFlip,uFog;
+uniform sampler2D uTex;uniform vec2 uSize;uniform float uTA,uRad,uFrame,uAlpha,uDim,uFace,uGloss,uGlossP,uMode,uSoft,uRefl,uFlip,uFog,uTwo;
 uniform vec3 uFrameCol,uFogCol;
 float sdb(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 void main(){float r=min(uRad,min(uSize.x,uSize.y)*.5);float d=sdb(vL,uSize*.5,r);
@@ -290,7 +293,7 @@ void main(){float r=min(uRad,min(uSize.x,uSize.y)*.5);float d=sdb(vL,uSize*.5,r)
   bool ff=gl_FrontFacing!=(uFlip>.5);if(!ff)uv.x=1.-uv.x;
   vec3 col=texture(uTex,vec2(uv.x,1.-uv.y)).rgb;
   if(uFrame>0.){float fd=sdb(vL,fs,max(r-uFrame,0.));float fa=max(fwidth(fd)*.7,1e-5);col=mix(col,uFrameCol,smoothstep(-fa,fa,fd));}
-  if(!ff)col=mix(vec3(.93,.92,.9),col,.1);
+  if(!ff&&uTwo<.5)col=mix(vec3(.93,.92,.9),col,.1);
   col*=.6+.4*clamp(abs(uFace),0.,1.);
   float g=exp(-pow(vL.x/uSize.x+vL.y/uSize.y*.7-uGlossP,2.)*26.)*uGloss;col+=g*.45;
   col=mix(col,uFogCol,clamp(uDim+uFog,0.,1.));
@@ -299,9 +302,17 @@ void main(){float r=min(uRad,min(uSize.x,uSize.y)*.5);float d=sdb(vL,uSize*.5,r)
 const FS_TEX=`#version 300 es
 precision highp float;in vec2 vUV;out vec4 o;uniform sampler2D uT;void main(){o=texture(uT,vUV);}`;
 const FS_FIN=`#version 300 es
-precision highp float;in vec2 vUV;out vec4 o;uniform sampler2D uT;uniform float uGrain,uSeed,uAsp;uniform vec2 uRes;
+precision highp float;in vec2 vUV;out vec4 o;uniform sampler2D uT;uniform float uGrain,uSeed,uAsp;uniform vec2 uRes;uniform vec3 uLens;
 float h(vec2 p){p=fract(p*vec2(.1031,.103));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
-void main(){vec3 c=texture(uT,vUV).rgb;  c+=(h(vUV*uRes+uSeed*17.13)-.5)*uGrain*.3;o=vec4(clamp(c,0.,1.),1.);}`;
+void main(){vec3 c=texture(uT,vUV).rgb;
+  /* edge lens: the picture stretches toward the corners, every colour by its own amount */
+  if(uLens.x+uLens.y>0.){vec2 p=vUV*2.-1.;float r=length(p),W=1.4143-uLens.z,k=clamp((r-uLens.z)/W,0.,1.);
+    if(k>0.){vec3 s=vec3(0.),w=vec3(0.);float j=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715))))-.5;
+      for(int i=0;i<40;i++){float q=(float(i)+.5+j)/40.;float a=clamp(uLens.x*.6+uLens.y*(q-.35)*1.3,-.35,1.);
+        vec2 u=(p/r*(r-a*.5*W*k*k))*.5+.5;
+        vec3 m=clamp(vec3(1.-abs(q-.2)*2.6,1.-abs(q-.5)*2.6,1.-abs(q-.8)*2.6),0.,1.);s+=textureLod(uT,u,0.).rgb*m;w+=m;}
+      c=s/w;}}
+  c+=(h(vUV*uRes+uSeed*17.13)-.5)*uGrain*.3;o=vec4(clamp(c,0.,1.),1.);}`;
 function prog(vs,fs){const p=gl.createProgram();for(const [t,src] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const s=gl.createShader(t);gl.shaderSource(s,src);gl.compileShader(s);
   if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));gl.attachShader(p,s)}
   gl.bindAttribLocation(p,0,'aP');gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
@@ -349,9 +360,9 @@ void main(){RA=uSize.x/uSize.y;float r=min(uRad,min(uSize.x,uSize.y)*.5);float d
   o=vec4(c*a,a);}`;
 const PB=prog(VS_FULL,FS_BG),PR=prog(VS_P,FS_TR),PP=prog(VS_P,FS_P),PT=prog(VS_FULL,FS_TEX),PF=prog(VS_FULL,FS_FIN);
 const qbuf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,qbuf);
-gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1, -.5,-.5,.5,-.5,-.5,.5,.5,.5]),gl.STATIC_DRAW);
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1, -.5,-.5,.5,-.5,-.5,.5,.5,.5,...Array.from({length:41},(_,i)=>[i/40-.5,.5,i/40-.5,-.5]).flat()]),gl.STATIC_DRAW);
 const vao=gl.createVertexArray();gl.bindVertexArray(vao);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-const drawFull=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4),drawQuad=()=>gl.drawArrays(gl.TRIANGLE_STRIP,4,4);
+const drawFull=()=>gl.drawArrays(gl.TRIANGLE_STRIP,0,4),drawQuad=()=>gl.drawArrays(gl.TRIANGLE_STRIP,4,4),drawBent=()=>gl.drawArrays(gl.TRIANGLE_STRIP,8,82);
 const hex3=h=>{h=String(h).replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16)||0;return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]};
 const lum=h=>{const [r,g,b]=hex3(h);return .299*r+.587*g+.114*b};
 function mkTex(src,mip=true,flip=false){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
@@ -554,6 +565,16 @@ function layout(ph,asp){const n=NP(),N=stepsN(),s=stepS(ph,N),c=MP(),its=[],m=P.
     ext=vert?[L*cw,1.45]:[Am*1.5,L*ch];focus=s}
   else if(m==='morph'){const i=Math.floor(s);ext=[Am*1.12/c.size,1.12/c.size];focus=s;
     return {its:[],ext,focus,tgt,floor:false,morph:{i,p:s-i}}}
+  else if(m==='spiral'){const pt=c.pt,R=c.rad,dy=c.pitch/pt,sg=c.dir?-1:1,U=Math.ceil(pt*2.2);
+    for(let j=Math.floor(s)-U;j<=Math.floor(s)+U+1;j++){const u=j-s,a=TAU*u/pt,y=-u*dy,al=clamp((2.5-Math.abs(y))/.4);if(al<=0)continue;
+      its.push(item(j,X(R*Math.sin(a)*sg,y,R*Math.cos(a)-R,0,a*sg),{s:fitS(j),a:al,two:true,bend:c.bend/R,dim:(1-Math.cos(a))}))}
+    ext=[Am*1.75,1.55]}
+  else if(m==='vortex'){const D=c.cnt,tr=c.turn*PI/180;
+    for(let j=Math.floor(s)-2;j<=Math.floor(s)+D+1;j++){const u=j-s,al=clamp((D-u)/1.5)*clamp((u+2)/.4);if(al<=0)continue;
+      /* ahead: a spiral that starts wide; at 0 the poster is big in the middle; then it goes on turning, out past the corners */
+      const a=PI*.75-u*tr,r=(u>0?Math.min(1,Math.sqrt(u))*(1+u*.13):Math.pow(-u,1.1)*1.3)*c.spr,z=u>0?-(u*c.dz+Math.min(u,1)*.8):-u*c.dz*.35;
+      const x=Math.cos(a)*r;its.push(item(j,X(x*(u>0?1.05:.95),Math.sin(a)*r*1.15,z,0,-x*.45),{s:fitS(j),a:al,two:true,bend:c.bend*(u>0?1:1.2)*clamp(Math.abs(u)*1.5+.3),dim:clamp(u/D)*1.6,o:-u}))}
+    ext=[Am*1.75,1.55]}
   else if(m==='book'){const w=Am,op=c.open*PI/180,mx=Math.max(op,PI/2+c.back*PI/180),j0=Math.floor(s);
     /* leaf j turns from right to left; its front is poster 2j, its back 2j+1. g = angle away from "pointing at the viewer" */
     for(let j=j0-c.cnt-1;j<=j0+c.cnt+2;j++){const q=s-j+.5,ap=Math.abs(q),g=ap<.5?op*ap*2:op+(mx-op)*(c.cnt>1?clamp((ap-.5)/(c.cnt-1)):clamp(ap-.5)),left=q>0;
@@ -602,7 +623,7 @@ function drawScene(ph){
     gl.uniformMatrix4fv(Q.uMVP,false,M4.mul(PV,M));gl.uniform2f(Q.uSize,size[0],size[1]);gl.uniform1f(Q.uMode,mode);
     gl.uniform1f(Q.uPad,extra.pad??.02);gl.uniform1f(Q.uSoft,extra.soft??.01);gl.uniform1f(Q.uAlpha,extra.alpha??it.a);
     gl.uniform1f(Q.uRad,mode===1&&extra.pad>.2?.05:S.rad*it.s);gl.uniform1f(Q.uFrame,S.frame*it.s);gl.uniform1f(Q.uDim,SLIDE!=null?0:it.dim*S.side);
-    gl.uniform1f(Q.uTA,t.a);gl.uniform1f(Q.uFace,MODES[P.mode].flat?1:it.face);gl.uniform1f(Q.uGloss,S.gloss);gl.uniform1f(Q.uGlossP,gp);gl.uniform1f(Q.uRefl,S.refl);gl.uniform1f(Q.uFlip,extra.flip?1:0);gl.uniform1f(Q.uFog,SLIDE!=null?0:it.fog);drawQuad()};
+    gl.uniform1f(Q.uTA,t.a);gl.uniform1f(Q.uFace,MODES[P.mode].flat?1:it.face);gl.uniform1f(Q.uGloss,S.gloss);gl.uniform1f(Q.uGlossP,gp);gl.uniform1f(Q.uRefl,S.refl);gl.uniform1f(Q.uFlip,extra.flip?1:0);gl.uniform1f(Q.uFog,SLIDE!=null?0:it.fog);gl.uniform1f(Q.uTwo,it.two?1:0);gl.uniform1f(Q.uBend,it.bend||0);it.bend?drawBent():drawQuad()};
   const size=it=>it.sz||[A(it.i)*it.s,it.s];
   if(L.floor&&SLIDE==null){
     if(S.sh>0)for(const it of its){const M=it.M,ry=Math.atan2(M[8],M[10]);const sz=size(it);
@@ -624,7 +645,7 @@ function drawScene(ph){
   gl.bindFramebuffer(gl.READ_FRAMEBUFFER,FB.ms);gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,FB.res.f);
   gl.blitFramebuffer(0,0,RW,RH,0,0,RW,RH,gl.COLOR_BUFFER_BIT,gl.NEAREST);gl.bindFramebuffer(gl.FRAMEBUFFER,null)}
 let frameNo=0;
-function render(ph){ensureSize();const S=SLIDE!=null?1:Math.max(1,Math.round(P.mot.mb));let src=FB.res.t;
+function render(ph){ensureSize();const S=SLIDE!=null?1:Math.max(MODES[P.mode].lens&&P.mot.mb>1?12:1,Math.round(P.mot.mb));let src=FB.res.t;
   if(S<=1)drawScene(ph);
   else{const spread=P.mot.shut/(P.fps*loopLen());
     gl.bindFramebuffer(gl.FRAMEBUFFER,FB.acc.f);gl.viewport(0,0,RW,RH);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
@@ -633,7 +654,7 @@ function render(ph){ensureSize();const S=SLIDE!=null?1:Math.max(1,Math.round(P.m
       gl.useProgram(PT.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FB.res.t);gl.uniform1i(PT.U.uT,0);drawFull()}
     src=FB.acc.t}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,RW,RH);gl.disable(gl.BLEND);gl.useProgram(PF.p);
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src);gl.uniform1i(PF.U.uT,0);gl.uniform1f(PF.U.uGrain,P.bg.grain);
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src);gl.uniform1i(PF.U.uT,0);gl.uniform1f(PF.U.uGrain,P.bg.grain);if(SLIDE!=null)gl.uniform3f(PF.U.uLens,0,0,.5);else gl.uniform3f(PF.U.uLens,P.lens.dist,P.lens.rgb,P.lens.start);
   gl.uniform1f(PF.U.uSeed,(frameNo++%97)*.37);gl.uniform1f(PF.U.uAsp,RW/RH);gl.uniform2f(PF.U.uRes,RW,RH);drawFull()}
 
 /* ================= randomizers (free, no recipes) ================= */
@@ -648,7 +669,9 @@ function randStyle(){const S=P.sty;S.rad=0;S.frame=Math.random()<.25?+rnd(.015,.
   S.fog=+rnd(0,.4).toFixed(2);S.gloss=0}
 function randBg(){const B=P.bg;B.type='solid';const pl=pick(PALS);B.c1=pl[0];B.c2=pl[1];
   B.blur=+rnd(.4,1).toFixed(2);B.dim=+rnd(.1,.45).toFixed(2);B.grain=Math.random()<.6?+rnd(.03,.12).toFixed(2):0}
-function randAll(){randLayout();randMotion();randStyle();randBg()}
+function randLens(force){const l=P.lens,on=force===true||MODES[P.mode].lens||Math.random()<.3;l.dist=on?+rnd(.35,1).toFixed(2):0;l.rgb=on?+rnd(.4,1).toFixed(2):0;l.start=+rnd(.5,.75).toFixed(2)}
+const lensFor=()=>{if(MODES[P.mode].lens&&!(P.lens.dist+P.lens.rgb))Object.assign(P.lens,{dist:.85,rgb:.8,start:.6})}; /* these layouts are made for the lens */
+function randAll(){randLayout();randMotion();randStyle();randBg();randLens()}
 
 /* ================= UI ================= */
 const panel=$('#panel');
@@ -705,9 +728,9 @@ function postersSection(){
   if(!DEMO&&ACT.length>19)d.append(el('div',{className:'hint',textContent:`Instagram takes up to 20 slides: the cover + 19 posters. You have ${ACT.length} in the post.`}))}
 function buildUI(){const sy=panel.scrollTop;panel.querySelectorAll('details').forEach(n=>n.remove());
   postersSection();
-  let d=sec('layout','Layout',{dice:randLayout,tag:MODES[P.mode].name});
+  let d=sec('layout','Layout',{dice:()=>{randLayout();lensFor()},tag:MODES[P.mode].name});
   {const s=el('select');for(const [lab,mu] of [['Many posters at once',true],['One at a time',false]]){const g=el('optgroup',{label:lab});Object.entries(MODES).filter(([,v])=>MANY(v)===mu).forEach(([k,v])=>g.append(el('option',{value:k,textContent:v.name})));s.append(g)}
-    s.value=P.mode;s.onchange=()=>{P.mode=s.value;if(MODES[P.mode].flat)P.zoom=1;randCamera();changed();buildUI()};rowEl(d,'Layout',s)}
+    s.value=P.mode;s.onchange=()=>{P.mode=s.value;if(MODES[P.mode].flat)P.zoom=1;lensFor();randCamera();changed();buildUI()};rowEl(d,'Layout',s)}
   MODES[P.mode].par.forEach(p=>{if(p[0]==='fx')cSel(d,MP(),'fx',FX.map((t,i)=>[i,t]),p[1]);
     else if(p[0]==='axis')cSel(d,MP(),'axis',P.mode==='prism'?[[0,'Vertical (spin)'],[1,'Horizontal (tumble)']]:P.mode==='line'||P.mode==='strips'?[[0,'Horizontal'],[1,'Vertical']]:[[0,'Vertical'],[1,'Horizontal'],[2,'Diagonal']],p[1]);
     else if(p[4]===1&&p[2]===0&&p[3]===1)cChk(d,MP(),p[0],p[1]);
@@ -723,6 +746,8 @@ function buildUI(){const sy=panel.scrollTop;panel.querySelectorAll('details').fo
   cRange(d,P.sty,'frame',0,.08,.001,'Frame');if(P.sty.frame>0)cColor(d,P.sty,'fcol','Frame colour');
   
   cRange(d,P.sty,'side',0,1,.01,'Side fade');cRange(d,P.sty,'fog',0,1,.01,'Depth fog');
+  d=sec('lens','Edge lens',{dice:()=>randLens(true),tag:P.lens.dist+P.lens.rgb>0?'on':'off'});
+  cRange(d,P.lens,'dist',0,1,.01,'Distortion');cRange(d,P.lens,'rgb',0,1,.01,'RGB trail');cRange(d,P.lens,'start',.1,1,.01,'Starts from');
   d=sec('bg','Background',{dice:randBg});
   cColor(d,P.bg,'c1','Colour');
   cRange(d,P.bg,'grain',0,.4,.01,'Grain');
@@ -836,7 +861,7 @@ function shareMany(files){const fl=files.map(f=>new File([f.blob],f.name,{type:f
 
 /* ================= wiring ================= */
 const act=f=>()=>{f();changed();buildUI()};
-const doAll=act(randAll),doLay=act(randLayout),doMot=act(randMotion),doSty=act(randStyle),doBg=act(randBg);
+const doAll=act(randAll),doLay=act(()=>{randLayout();lensFor()}),doMot=act(randMotion),doSty=act(randStyle),doBg=act(randBg);
 $('#bAll').onclick=doAll;$('#bLay').onclick=doLay;$('#bMot').onclick=doMot;$('#bSty').onclick=doSty;$('#bBg').onclick=doBg;
 $('#bPng').onclick=exportPNG;$('#bMp4').onclick=exportMP4;$('#bZip').onclick=exportZip;
 $('#fImg').onchange=e=>{const f=e.target.files;if(f&&f.length)addFiles(f);e.target.value=''};
