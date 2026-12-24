@@ -182,6 +182,18 @@ const BGT={solid:'Solid',studio:'Studio (wall + floor)',grad:'Gradient',radial:'
 const PALS=[['#141416','#070708'],['#0b0b0c','#000000'],['#000000','#000000'],['#1d3bff','#0f22a8'],['#e8402a','#9e2414'],['#ffd400','#c79f00'],['#ff5fa2','#c23577'],['#5b2bff','#3416b8'],['#00a86b','#007a4d'],['#ff6a13','#c24c05']]; /* clean only: neutral blacks and pure saturated colours, no muddy tones */
 
 const MODES={
+  wall:{name:'Wall, zoom into each',multi:true,flat:true,par:[['gap','Gap',0,.4,.01,.08,[.03,.14]],['fill','Close-up size',.5,1,.01,.92,[.8,.96]]],tilt:[0,0]},
+  gather:{name:'Grid gathers into a pile',multi:true,flat:true,par:[['gap','Gap',0,.4,.01,.08,[.03,.14]],['fill','Pile size',.4,1,.01,.8,[.7,.88]],['messy','Messy pile',0,1,.01,.3,[0,.7]]],tilt:[0,0]},
+  strips:{name:'Accordion strips',multi:true,flat:true,par:[['axis','Direction',0,1,1,0,[0,1]],['open','Open size',.3,.9,.01,.56,[.45,.68]],['gap','Gap',0,.04,.001,.008,[0,.016]],['mar','Margin',0,.12,.005,0,[0,.06]]],tilt:[0,0]},
+  tiles:{name:'Edge-to-edge tiles',multi:true,flat:true,par:[['cols','Columns',2,5,1,2,[2,3]],['gap','Gap',0,.04,.001,0,[0,.012]],['wave','Wave',0,1,.01,.6,[.2,1]]],tilt:[0,0]},
+  bento:{name:'One big + thumbnails',multi:true,flat:true,par:[['gap','Gap',0,.3,.01,.07,[.03,.12]],['left','Thumbnails on the left',0,1,1,0]],tilt:[0,0]},
+  orbit:{name:'One big + ring around',multi:true,flat:true,par:[['big','Centre size',.3,.7,.01,.56,[.5,.6]],['small','Ring size',.1,.35,.01,.22,[.2,.25]]],tilt:[0,0]},
+  shuffle:{name:'Shuffling grid',multi:true,flat:true,par:[['gap','Gap',0,.4,.01,.08,[.03,.14]],['wave','Wave',0,1,.01,.4,[0,.8]]],tilt:[0,0]},
+  cascade:{name:'Cascade',multi:true,flat:true,par:[['size','Poster size',.35,.85,.01,.48,[.42,.56]],['flip','Mirror',0,1,1,0]],tilt:[0,0]},
+  wheel:{name:'Pinwheel',multi:true,flat:true,par:[['hole','Hole',0,.7,.01,.3,[.12,.42]],['size','Wheel size',.6,2,.01,1.04,[.98,1.4]],['cnt','Posters, at least',3,24,1,12,[9,15]],['fold','Fold up once per loop',0,1,1,1]],tilt:[0,0]},
+  ring:{name:'Ring of upright posters',multi:true,flat:true,par:[['size','Poster size',.12,.6,.01,.31,[.27,.38]],['oval','Fill the frame',0,1,.01,.6,[.2,1]],['cnt','Posters, about',3,24,1,10,[8,13]]],tilt:[0,0]},
+  book:{name:'Book, pages turning',multi:true,par:[['open','Page angle',10,85,1,47,[40,56]],['back','Bend backwards',0,70,1,38,[25,55]],['cnt','Pages per side',1,7,1,4,[3,5]]],tilt:[-30,-20]},
+  globe:{name:'Globe',multi:true,par:[['rows','Rows',1,5,1,3,[2,4]],['gap','Gap',0,.6,.01,.14,[.08,.3]]],tilt:[-6,16]},
   carousel:{name:'3D carousel',floor:true,par:[['rad','Radius',0,1,.01,.15,[0,.5]],['gap','Gap',0,1,.01,.3,[.1,.7]],['face','Face the camera',0,1,.01,0,[0,.5]]],tilt:[4,20]},
   coverflow:{name:'Coverflow',floor:true,par:[['ang','Side angle',10,85,1,62,[35,75]],['side','Side offset',.3,1.4,.01,.72,[.55,.95]],['sp','Spacing',.05,.8,.01,.26,[.15,.4]],['dep','Depth',0,2,.01,.6,[.2,1.2]]],tilt:[-2,10]},
   slider:{name:'Slider',floor:true,par:[['gap','Gap',0,.6,.01,.1,[.04,.25]],['sc','Side size',.4,1,.01,.8,[.6,1]]],tilt:[0,0]},
@@ -198,7 +210,8 @@ const MODES={
   zoom:{name:'Zoom through',par:[['k','Zoom step',1.6,5,.01,2.6,[2,3.4]],['rot','Twist',0,1,.01,0,[0,.5]]],tilt:[0,0]},
 };
 const FX=['Mixed (different each time)','Dissolve','Soft wipe','Falling slices','Pixelate','Iris','Glitch','Noise burn','Liquid','Zoom blur','Blinds','Tile flip','Push','Accordion','Dots','Displace','RGB delay'];
-const MODE_W={carousel:3,coverflow:3,slider:2,stack:2,fan:2,grid:2,columns:3,prism:1.5,helix:1.5,fly:1.5,flip:1.2,line:2.5,morph:4,zoom:1.5};
+const MODE_W={wall:3,gather:3,strips:3.5,tiles:3,bento:3.5,orbit:3,shuffle:2.5,cascade:2.5,wheel:3.5,ring:3.5,book:3.5,globe:2.5,carousel:3,coverflow:3,slider:2,stack:2,fan:2,grid:2,columns:3,prism:1.5,helix:1.5,fly:1.5,flip:1.2,line:2.5,morph:4,zoom:1.5};
+const MANY=v=>!!v.multi||[MODES.grid,MODES.columns,MODES.helix,MODES.fan,MODES.fly].includes(v);
 function modeDefs(m){const o={};MODES[m].par.forEach(p=>o[p[0]]=p[5]);return o}
 
 const DEF={fmt:'4:5',q:.75,xk:1,fps:30,mq:.2,seed:1,
@@ -267,13 +280,13 @@ in vec2 aP;uniform mat4 uMVP;uniform vec2 uSize;uniform float uPad;out vec2 vL;
 void main(){vec2 l=aP*(uSize+2.*uPad);vL=l;gl_Position=uMVP*vec4(l,0.,1.);}`;
 const FS_P=`#version 300 es
 precision highp float;in vec2 vL;out vec4 o;
-uniform sampler2D uTex;uniform vec2 uSize;uniform float uRad,uFrame,uAlpha,uDim,uFace,uGloss,uGlossP,uMode,uSoft,uRefl,uFlip,uFog;
+uniform sampler2D uTex;uniform vec2 uSize;uniform float uTA,uRad,uFrame,uAlpha,uDim,uFace,uGloss,uGlossP,uMode,uSoft,uRefl,uFlip,uFog;
 uniform vec3 uFrameCol,uFogCol;
 float sdb(vec2 p,vec2 b,float r){vec2 q=abs(p)-b+r;return length(max(q,0.))+min(max(q.x,q.y),0.)-r;}
 void main(){float r=min(uRad,min(uSize.x,uSize.y)*.5);float d=sdb(vL,uSize*.5,r);
   if(uMode>.5&&uMode<1.5){float a=1.-smoothstep(-uSoft,uSoft,d);o=vec4(0.,0.,0.,a*uAlpha);return;}
   float aa=max(fwidth(d)*.7,1e-5);float a=1.-smoothstep(-aa,aa,d);
-  vec2 fs=max(uSize*.5-uFrame,vec2(.001));vec2 uv=(vL+fs)/(2.*fs);
+  vec2 fs=max(uSize*.5-uFrame,vec2(.001));vec2 uv=(vL+fs)/(2.*fs);float ra=fs.x/fs.y;if(ra>uTA)uv.y=(uv.y-.5)*uTA/ra+.5;else uv.x=(uv.x-.5)*ra/uTA+.5; /* cover crop */
   bool ff=gl_FrontFacing!=(uFlip>.5);if(!ff)uv.x=1.-uv.x;
   vec3 col=texture(uTex,vec2(uv.x,1.-uv.y)).rgb;
   if(uFrame>0.){float fd=sdb(vL,fs,max(r-uFrame,0.));float fa=max(fwidth(fd)*.7,1e-5);col=mix(col,uFrameCol,smoothstep(-fa,fa,fd));}
@@ -424,8 +437,66 @@ const loopLen=()=>Math.max(.5,stepsN()*P.mot.spp);
 const holdF=()=>clamp(1-P.mot.sw/Math.max(.1,P.mot.spp),0,.95);
 function stepS(ph,N){const t=ph*N;if(P.mot.ease==='linear')return t;const i=Math.floor(t),f=t-i,h=holdF();return i+(f<h?0:EASE[P.mot.ease]((f-h)/(1-h)))}
 const flipF=f=>{if(P.mot.ease==='linear')return f;const h=holdF();return f<h?0:EASE[P.mot.ease]((f-h)/(1-h))};
+/* several posters at once. World = the frame itself: x in ±asp/2, y in ±.5 */
+const inOut=f=>{ /* one step = overview, move in, close-up, move out → 0…1…0 */
+  const w=clamp(P.mot.sw/Math.max(.1,P.mot.spp),.02,.4),ov=(1-2*w)*.4,E=EASE[P.mot.ease==='linear'?'smooth':P.mot.ease];
+  return f<ov?0:f<ov+w?E((f-ov)/w):f<1-w?1:E((1-f)/w)};
+/* the grid with the biggest posters that shows all n; a short last row is centred */
+function bestGrid(n,W,H,gap){let b=null;for(let cols=1;cols<=n;cols++){const rows=Math.ceil(n/cols),h=Math.min(H/(rows+(rows-1)*gap),W/((cols+(cols-1)*gap)*Am));if(!b||h>b.h+1e-6)b={cols,rows,h}}
+  const {cols,rows,h}=b,g=gap*h;b.pos=Array.from({length:n},(_,i)=>{const r=Math.floor(i/cols),inRow=r===rows-1?n-r*cols:cols,cx=i%cols;
+    return [(cx-(inRow-1)/2)*(h*Am+(cols>1?gap*h*Am:g)),((rows-1)/2-r)*(h+g)]});return b}
+const fitH=(i,w,h)=>Math.min(h,w/A(i)); /* poster height inside a w×h cell */
+const permAt=(j,n)=>{const a=Array.from({length:n},(_,i)=>i);for(let i=n-1;i>0;i--){const r=Math.floor(hsh(j*37.7+i*3.1)*(i+1));[a[i],a[r]]=[a[r],a[i]]}return a};
+function multiLayout(m,c,n,N,s,ph,asp,its){
+  const W=asp*.92,H=1-asp*.08,cur=Math.floor(ph*N),f=ph*N-cur;
+  if(m==='wall'){const g=bestGrid(n,W,H,c.gap),e=inOut(f),k0=mod(cur,n),q=g.pos[k0],K=c.fill/fitHU(k0,g,asp),z=Math.pow(K,e);
+    for(let k=0;k<n;k++){const [x,y]=g.pos[k],h=fitH(k,g.h*Am,g.h);its.push(item(k,X((x-q[0])*z+q[0]*(1-e),(y-q[1])*z+q[1]*(1-e),0),{s:h*z,dim:k===k0?0:clamp(e)*.8,o:k===k0?1e3:k}))}}
+  else if(m==='gather'){const g=bestGrid(n,W,H,c.gap),e=inOut(f),k0=mod(cur,n);
+    for(let k=0;k<n;k++){const [x,y]=g.pos[k],h=fitH(k,g.h*Am,g.h),top=k===k0,hb=fitH(k,asp*c.fill,c.fill),r=top?0:(hsh(k)-.5)*c.messy*.5;
+      its.push(item(k,X(x*(1-e),y*(1-e),0,0,0,r*e),{s:lerp(h,hb,e),o:top?1e3:k}))}}
+  else if(m==='strips'){const vert=c.axis==1,mg=c.mar*Math.min(asp,1),L=(vert?1:asp)-2*mg,B=(vert?asp:1)-2*mg,win=n>10;
+    const list=[];if(win)for(let j=Math.floor(s)-5;j<=Math.floor(s)+6;j++)list.push([j,j-s]);else for(let k=0;k<n;k++)list.push([k,n<2?0:wrapC(k-s,n)]);
+    const wt=list.map(([,d])=>win?clamp(5.5-Math.abs(d)):1),op=list.map(([,d])=>clamp(1-Math.abs(d))),so=op.reduce((a,b)=>a+b,0)||1;
+    const gaps=wt.reduce((a,b)=>a+b,0)-1,free=L-gaps*c.gap,closed=wt.reduce((a,w,i)=>a+w*(1-op[i]/so),0);let p=-L/2;
+    list.forEach(([j],i)=>{const o=op[i]/so,len=closed<.01?free*o:free*(c.open*o+(1-c.open)*wt[i]*(1-o)/closed);
+      if(len>.0005){const mid=p+len/2;its.push(item(j,vert?X(0,-mid,0):X(mid,0,0),{sz:vert?[B,len]:[len,B],s:.5,dim:(1-o)*.7}))}p+=len+c.gap*wt[i]})}
+  else if(m==='tiles'){const cols=c.cols,cw=(asp-c.gap*(cols-1))/cols,rows=Math.max(1,Math.round(1/(cw/Am))),ch=(1-c.gap*(rows-1))/rows,T=cols*rows,stp=Math.max(1,Math.round(n/T));
+    for(let r=0;r<rows;r++)for(let q=0;q<cols;q++){const i=r*cols+q,del=c.wave*(T>1?i/(T-1):0)*holdF()*.6,t=ph*N-del,j=Math.floor(t),e=clamp(flipF(t-j)),b=i*stp+j,x0=-asp/2+q*(cw+c.gap),y0=.5-r*(ch+c.gap),ver=(q+r)%2;
+      /* the next poster opens like a shutter and squeezes the old one out */
+      const put=(ix,a,len)=>{if(len<.001)return;its.push(item(ix,ver?X(x0+cw/2,y0-(a+len/2)*ch,0):X(x0+(a+len/2)*cw,y0-ch/2,0),{sz:ver?[cw,ch*len]:[cw*len,ch],s:.4}))};
+      put(b,e,1-e);put(b+1,0,e)}}
+  else if(m==='bento'){const M=clamp(Math.floor((n-2)/2),1,4),S=M+1,u=Math.min(H/(S+(S-1)*c.gap),W/((S+(S-1)*c.gap)*Am)),g=u*c.gap,cw=u*Am,gx=g*Am,big=M*u+(M-1)*g,last=2*M+1,sx=c.left?-1:1;
+    const TW=S*cw+(S-1)*gx,TH=S*u+(S-1)*g;
+    const slot=j=>{if(j<=0)return [-TW/2+big*Am/2,TH/2-big/2,big];j=Math.min(j,last);const col=j<=S?M:M-(j-S),row=j<=S?j-1:M;return [-TW/2+cw/2+col*(cw+gx),TH/2-u/2-row*(u+g),u]};
+    const L=Math.min(last,Math.max(n-1,1));
+    for(let k=0;k<n;k++){let d=mod(k-s,n);const put=(a,b,e,al,o)=>{const A0=slot(a),B0=slot(b),h=lerp(A0[2],B0[2],e);its.push(item(k,X(lerp(A0[0],B0[0],e)*sx,lerp(A0[1],B0[1],e),0),{s:fitH(k,h*Am,h),a:al,o}))};
+      if(d>n-1&&n>1){const e=n-d;put(0,L,e,n-1>last?1-e:1,-1)} /* the old big one shrinks into the last slot */
+      else{const a=Math.floor(d),e=d-a;const al=clamp(last+1-d);if(al>0)put(a,a+1,e,al,d<1?1e3:10-d)}}}
+  else if(m==='orbit'){const hs=c.small,rx=(asp*.96-hs*Am)/2,ry=(.96-hs)/2;
+    for(let k=0;k<n;k++){const d=n<2?0:wrapC(k-s,n),ad=Math.abs(d),e=clamp(1-ad),an=Math.sign(d)*(ad<1?ad*.5:ad-.5)/Math.max(1,n-1)*TAU;
+      /* walk the ring by length on a rounded rectangle, so the posters don't bunch up */
+      const q=ringPt(an/TAU,rx,ry);its.push(item(k,X(q[0]*(1-e),q[1]*(1-e),0),{s:lerp(fitH(k,hs*Am,hs),fitH(k,asp*.9,c.big),e),o:e>0?100+e:ad}))}}
+  else if(m==='shuffle'){const g=bestGrid(n,W,H,c.gap),a=permAt(mod(cur,N),n),b=permAt(mod(cur+1,N),n);
+    for(let k=0;k<n;k++){const h=holdF(),w=1-h,dl=c.wave*hsh(k+11)*h*.5,E=EASE[P.mot.ease],t=P.mot.ease==='linear'?f:clamp((f-(h-dl))/w),e=E(t),A0=g.pos[a[k]],B0=g.pos[b[k]],up=Math.sin(PI*clamp(t));
+      its.push(item(k,X(lerp(A0[0],B0[0],e),lerp(A0[1],B0[1],e),0),{s:fitH(k,g.h*Am,g.h)*(1+up*.12),o:k+(up>.001?100:0)}))}}
+  else if(m==='wheel'){const cnt=n*Math.ceil(c.cnt/n),R=Math.min(asp,1)*.48*c.size,r=c.hole*R,q=1+Am*Am/4,h=(-r+Math.sqrt(r*r-q*(r*r-R*R)))/q;
+    /* folds into one pile and opens again in the middle of the loop; starts open, so the first frame is the full wheel */
+    const w=Math.min(.2,1.3/loopLen()),u=c.fold?EASE.smooth(clamp((Math.abs(ph-.5)-w*.25)/w)):1,rot=TAU*s/N;
+    for(let k=0;k<cnt;k++){const a=(TAU*k/cnt-rot+(ph>.5?TAU:0))*u,ra=(r+h/2)*u;its.push(item(k,X(ra*Math.sin(a),ra*Math.cos(a),0,0,0,-a),{s:lerp(fitH(k,asp*.86,.86),fitH(k,h*Am,h),u),o:k}))}}
+  else if(m==='ring'){const cnt=n*Math.max(1,Math.round(c.cnt/n)),h=c.size*Math.min(1,asp*1.25),bx=(asp*.94-h*Am)/2,by=(.94-h)/2,mn=Math.min(bx,by),rx=lerp(mn,bx,c.oval),ry=lerp(mn,by,c.oval);
+    for(let k=0;k<cnt;k++){const a=TAU*(k/cnt-s/N);its.push(item(k,X(rx*Math.sin(a),ry*Math.cos(a),0),{s:fitH(k,h*Am,h),o:k}))}}
+  else if(m==='cascade'){const h=Math.min(c.size,W/Am*.8),cnt=Math.min(n,10),dx=cnt>1?(W-h*Am)/(cnt-1):0,dy=cnt>1?(H-h)/(cnt-1):0,mx=c.flip?-1:1;
+    const put=(k,d,al)=>{if(al>0)its.push(item(k,X((-W/2+h*Am/2+d*dx)*mx,-H/2+h/2+d*dy,0),{s:fitH(k,h*Am,h),a:al,o:-d,dim:clamp(d/cnt)*.6}))};
+    for(let k=0;k<n;k++){const d=mod(k-s,n);
+      if(d>n-1){const t=n-d;its.push(item(k,X((-W/2+h*Am/2-t*asp*1.1)*mx,-H/2+h/2-t*.25,0,0,0,t*.25*mx),{s:fitH(k,h*Am,h),o:50}));if(n<=cnt)put(k,d,t)} /* the front one leaves, and comes back at the far end */
+      else put(k,d,clamp(cnt-d))}}
+}
+const fitHU=(k,g,asp)=>{const h=fitH(k,g.h*Am,g.h);return Math.max(h,h*A(k)/asp)}; /* share of the frame a wall poster takes */
+function ringPt(u,rx,ry){ /* u=0 top centre, clockwise, by length along a rectangle ±rx ±ry */
+  const P4=4*(rx+ry);let l=mod(u,1)*P4;if(l<rx)return [l,ry];l-=rx;if(l<2*ry)return [rx,ry-l];l-=2*ry;if(l<2*rx)return [rx-l,-ry];l-=2*rx;if(l<2*ry)return [-rx,-ry+l];l-=2*ry;return [-rx+l,ry]}
 function layout(ph,asp){const n=NP(),N=stepsN(),s=stepS(ph,N),c=MP(),its=[],m=P.mode;let ext=[Am*1.3,1.25],focus=s,tgt=[0,0,0];
   const fy=sc=>(sc-1)/2; /* posters stand on the floor */
+  if(MODES[m].flat){ext=[asp,1];multiLayout(m,c,n,N,s,ph,asp,its)}
   if(m==='carousel'){const R=Math.max(n*Am*(1+c.gap)/TAU,.7)*(1+c.rad*2);
     for(let k=0;k<n;k++){const a=TAU*(k-s)/n,sc=fitS(k);its.push(item(k,X(R*Math.sin(a),fy(sc),R*Math.cos(a)-R,0,a*(1-c.face)),{s:sc,dim:(1-Math.cos(a))/2}))}
     ext=[Am*1.75,1.12]}
@@ -483,6 +554,17 @@ function layout(ph,asp){const n=NP(),N=stepsN(),s=stepS(ph,N),c=MP(),its=[],m=P.
     ext=vert?[L*cw,1.45]:[Am*1.5,L*ch];focus=s}
   else if(m==='morph'){const i=Math.floor(s);ext=[Am*1.12/c.size,1.12/c.size];focus=s;
     return {its:[],ext,focus,tgt,floor:false,morph:{i,p:s-i}}}
+  else if(m==='book'){const w=Am,op=c.open*PI/180,mx=Math.max(op,PI/2+c.back*PI/180),j0=Math.floor(s);
+    /* leaf j turns from right to left; its front is poster 2j, its back 2j+1. g = angle away from "pointing at the viewer" */
+    for(let j=j0-c.cnt-1;j<=j0+c.cnt+2;j++){const q=s-j+.5,ap=Math.abs(q),g=ap<.5?op*ap*2:op+(mx-op)*(c.cnt>1?clamp((ap-.5)/(c.cnt-1)):clamp(ap-.5)),left=q>0;
+      if(ap>c.cnt+.5)continue;
+      const b=(PI/2-g)*(left?1:-1);its.push(item(left?2*j+1:2*j,M4.mul(M4.RY(b),M4.T(left?-w/2:w/2,0,0)),{sz:[w,1],s:1,o:Math.cos(g)*100-ap,dim:clamp((ap-.5)/c.cnt)*.8}))}
+    ext=[w*2.12,1.55];tgt=[0,.12,0]}
+  else if(m==='globe'){const rows=c.rows,gp=1+c.gap,per=Math.max(12,Math.ceil(n/rows)),R=per*Am*gp/TAU*1.02,sl=gp/R,rot=TAU*s/N;
+    for(let r=0;r<rows;r++){const la=(r-(rows-1)/2)*sl;if(Math.abs(la)>1.35)continue;const cnt=Math.max(3,Math.floor(TAU*R*Math.cos(la)/(Am*gp)));
+      for(let q=0;q<cnt;q++){const an=TAU*(q+(r%2)*.5)/cnt-rot,face=Math.cos(an)*Math.cos(la);if(face<-.15)continue;const idx=r*3+q;
+        its.push(item(idx,M4.mul(M4.T(0,0,-R),M4.mul(M4.RY(an),M4.mul(M4.RX(la),M4.T(0,0,R)))),{s:fitS(idx),dim:1-clamp(face),a:clamp((face+.15)/.2)}))}}
+    const hh=Math.min(2.2*R,2*R*Math.sin(Math.min(PI/2,(rows*sl)/2))+.3);ext=[2*R*.98,hh]}
   else if(m==='zoom'){const K=c.k;
     for(let j=Math.floor(s)-1;j<=Math.floor(s)+6;j++){const u=j-s,sc=Math.pow(K,-u);if(sc<.01)continue;const al=u<0?clamp((u+1)/.45):1;if(al<=0)continue;
       its.push(item(j,X(0,0,-u*.001,0,0,u*c.rot*.7),{s:fitS(j)*sc,a:al,o:-sc,sh:.6}))}
@@ -520,8 +602,8 @@ function drawScene(ph){
     gl.uniformMatrix4fv(Q.uMVP,false,M4.mul(PV,M));gl.uniform2f(Q.uSize,size[0],size[1]);gl.uniform1f(Q.uMode,mode);
     gl.uniform1f(Q.uPad,extra.pad??.02);gl.uniform1f(Q.uSoft,extra.soft??.01);gl.uniform1f(Q.uAlpha,extra.alpha??it.a);
     gl.uniform1f(Q.uRad,mode===1&&extra.pad>.2?.05:S.rad*it.s);gl.uniform1f(Q.uFrame,S.frame*it.s);gl.uniform1f(Q.uDim,SLIDE!=null?0:it.dim*S.side);
-    gl.uniform1f(Q.uFace,it.face);gl.uniform1f(Q.uGloss,S.gloss);gl.uniform1f(Q.uGlossP,gp);gl.uniform1f(Q.uRefl,S.refl);gl.uniform1f(Q.uFlip,extra.flip?1:0);gl.uniform1f(Q.uFog,SLIDE!=null?0:it.fog);drawQuad()};
-  const size=it=>[A(it.i)*it.s,it.s];
+    gl.uniform1f(Q.uTA,t.a);gl.uniform1f(Q.uFace,MODES[P.mode].flat?1:it.face);gl.uniform1f(Q.uGloss,S.gloss);gl.uniform1f(Q.uGlossP,gp);gl.uniform1f(Q.uRefl,S.refl);gl.uniform1f(Q.uFlip,extra.flip?1:0);gl.uniform1f(Q.uFog,SLIDE!=null?0:it.fog);drawQuad()};
+  const size=it=>it.sz||[A(it.i)*it.s,it.s];
   if(L.floor&&SLIDE==null){
     if(S.sh>0)for(const it of its){const M=it.M,ry=Math.atan2(M[8],M[10]);const sz=size(it);
       one(it,M4.mul(X(M[12],floorY+.003,M[14],-PI/2,ry,0),M4.id()),1,[sz[0]*1.02,.16],{pad:.25,soft:.09+S.soft*.12,alpha:S.sh*.55*it.a})}}
@@ -556,8 +638,9 @@ function render(ph){ensureSize();const S=SLIDE!=null?1:Math.max(1,Math.round(P.m
 
 /* ================= randomizers (free, no recipes) ================= */
 function rp(p){const r=p[6]||[p[2],p[3]];let v=rnd(r[0],r[1]);if(p[4]>=1)v=Math.round(v);else v=Math.round(v/p[4])*p[4];return +v.toFixed(3)}
-function randLayout(){P.mode=wpick(MODE_W);const o={};MODES[P.mode].par.forEach(p=>o[p[0]]=rp(p));P.mp[P.mode]=o;P.zoom=+rnd(.88,1.08).toFixed(2);P.seed=Math.floor(Math.random()*1e5);randCamera()}
-function randCamera(){const t=MODES[P.mode].tilt;P.cam.tilt=Math.round(rnd(t[0],t[1]));P.cam.yaw=Math.random()<.3?Math.round(rnd(-25,25)):0;P.cam.fov=Math.round(rnd(20,48));P.cam.drift=Math.random()<.3?+rnd(.2,1).toFixed(2):0}
+function randLayout(){P.mode=wpick(MODE_W);const o={};MODES[P.mode].par.forEach(p=>o[p[0]]=rp(p));P.mp[P.mode]=o;P.zoom=MODES[P.mode].flat?1:+rnd(.88,1.08).toFixed(2);P.seed=Math.floor(Math.random()*1e5);randCamera()}
+function randCamera(){const t=MODES[P.mode].tilt;if(MODES[P.mode].flat){P.cam.tilt=P.cam.yaw=P.cam.drift=0;P.cam.fov=30;return}
+  if(P.mode==='book'){P.cam.tilt=Math.round(rnd(...t));P.cam.yaw=0;P.cam.drift=0;P.cam.fov=Math.round(rnd(32,48));return}P.cam.tilt=Math.round(rnd(t[0],t[1]));P.cam.yaw=Math.random()<.3?Math.round(rnd(-25,25)):0;P.cam.fov=Math.round(rnd(20,48));P.cam.drift=Math.random()<.3?+rnd(.2,1).toFixed(2):0}
 function randMotion(){P.mot.ease=wpick({smooth:3,expo:2.5,back:1.5,snap:1.5,linear:P.mode==='columns'||P.mode==='helix'||P.mode==='fly'||P.mode==='carousel'?1.5:.3});
   P.mot.sw=+rnd(.5,.85).toFixed(2);P.mot.spp=+rnd(2,3).toFixed(1);P.mot.mb=Math.round(rnd(4,8));P.mot.shut=+rnd(.6,1.4).toFixed(2);randCamera()}
 function randStyle(){const S=P.sty;S.rad=0;S.frame=Math.random()<.25?+rnd(.015,.045).toFixed(3):0;S.fcol=pick(['#ffffff','#ffffff','#f4f1ea','#111111']);
@@ -623,9 +706,10 @@ function postersSection(){
 function buildUI(){const sy=panel.scrollTop;panel.querySelectorAll('details').forEach(n=>n.remove());
   postersSection();
   let d=sec('layout','Layout',{dice:randLayout,tag:MODES[P.mode].name});
-  cSel(d,P,'mode',Object.entries(MODES).map(([k,v])=>[k,v.name]),'Layout',()=>{randCamera();buildUI()});
+  {const s=el('select');for(const [lab,mu] of [['Many posters at once',true],['One at a time',false]]){const g=el('optgroup',{label:lab});Object.entries(MODES).filter(([,v])=>MANY(v)===mu).forEach(([k,v])=>g.append(el('option',{value:k,textContent:v.name})));s.append(g)}
+    s.value=P.mode;s.onchange=()=>{P.mode=s.value;if(MODES[P.mode].flat)P.zoom=1;randCamera();changed();buildUI()};rowEl(d,'Layout',s)}
   MODES[P.mode].par.forEach(p=>{if(p[0]==='fx')cSel(d,MP(),'fx',FX.map((t,i)=>[i,t]),p[1]);
-    else if(p[0]==='axis')cSel(d,MP(),'axis',P.mode==='prism'?[[0,'Vertical (spin)'],[1,'Horizontal (tumble)']]:P.mode==='line'?[[0,'Horizontal'],[1,'Vertical']]:[[0,'Vertical'],[1,'Horizontal'],[2,'Diagonal']],p[1]);
+    else if(p[0]==='axis')cSel(d,MP(),'axis',P.mode==='prism'?[[0,'Vertical (spin)'],[1,'Horizontal (tumble)']]:P.mode==='line'||P.mode==='strips'?[[0,'Horizontal'],[1,'Vertical']]:[[0,'Vertical'],[1,'Horizontal'],[2,'Diagonal']],p[1]);
     else if(p[4]===1&&p[2]===0&&p[3]===1)cChk(d,MP(),p[0],p[1]);
     else cRange(d,MP(),p[0],p[2],p[3],p[4],p[1])});
   cRange(d,P,'zoom',.5,1.6,.01,'Size');
