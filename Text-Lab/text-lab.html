@@ -188,7 +188,8 @@ Object.assign(READ_FONTS,{'Archivo Black':'"Archivo Black"','Anton':'"Anton"','U
 const CASES={none:'As typed',upper:'UPPER',lower:'lower'};
 const EMO={none:'None',drift:'Drift',shuffle:'Shuffle',marquee:'Marquee',type:'Typing'};
 /* arrangements of the title's letters */
-const ARRS={fill:'Fill the page',stack:'Stack',stairs:'Stairs',grid:'Letter grid',repeat:'Repeat rows',rings:'Rings',tumble:'Tumble',column:'Column',axis:'Line up',fan:'Fan bands',brick:'Letter wall'};
+const ARRS={fill:'Fill the page',stack:'Stack',stairs:'Stairs',grid:'Letter grid',repeat:'Repeat rows',rings:'Rings',tumble:'Tumble',column:'Column',axis:'Line up',fan:'Fan bands',brick:'Letter wall',panels:'Panels',trail:'Slab stack'};
+const PFX=['wave','tear','comb','hash','crush'],PFXN={mix:'Mixed',wave:'Wave',tear:'Tear',comb:'Comb columns',hash:'Line noise',crush:'Drips'};
 const AXR={upright:'Upright',along:'Along the axis',across:'Across the axis',alt:'Alternate ±90°',random:'Random quarter turns'};
 const GRAV={still:'Off — resting pile',drop:'Floor opens',flip:'Down ↔ up',sides:'Left ↔ right',round:'Round — down, left, up, right'};
 const TUMV={right:'Slope right',left:'Slope left',mound:'Mound'};
@@ -197,7 +198,7 @@ const UNITS={letter:'Letters',word:'Words',line:'Lines'};
 const SMO={none:'None',wave:'Size wave',stretch:'Stretch',bounce:'Bounce',spin:'Spin',shuffle:'Shuffle'};
 const FMODES={mono:'One color',letter:'Per letter',word:'Per word',line:'Per line'};
 const BOXES={none:'None',letter:'Letters',some:'Some letters',word:'Words',line:'Lines'};
-const EXTM={shade:'Shade',stripes:'Color stripes',solid:'Accent'};
+const EXTM={shade:'Shade',stripes:'Color stripes',solid:'Accent',slabs:'Outlined slabs'};
 const ENVS=['Everywhere','Stronger down','Stronger up','Stronger right','Centre','Edges','Moving band','Alternate bands'];
 const GHOSTS={off:'Off',behind:'Clean copy behind',half:'After break 1, behind',diff:'Clean copy, difference'};
 
@@ -242,6 +243,38 @@ const PALETTES=[
  ['Overlap',['#f2f2f2','#e8a83a','#3a8ae8','#d84a2a','#7a3a9a','#4aa85a'],'#3a2a6a','#d84a2a'],
 ];
 
+/* hand-picked palettes for Random (2026-12-25): the user rejected formula-made colours three times. Pure, loud colours and
+   true black/white, no mid-tone dusty grounds. First = ground; coloured grounds lead, black and white ones are the minority */
+const INKS=[
+ ['Blue coral',['#1433ff','#ff5a3c','#ffffff','#ffe14a']],
+ ['Signal red',['#ff2a1a','#ffffff','#0a0a0a','#ffc4e4']],
+ ['Hot pink',['#ff3fa4','#0a0a0a','#ffffff','#fff04a']],
+ ['Lemon',['#ffe500','#0a0a0a','#ff2a1a','#1433ff']],
+ ['Orange',['#ff5a00','#0a0a0a','#ffffff','#ffd6ee']],
+ ['Lime',['#c8ff00','#0a0a0a','#5a1cff','#ff1f5a']],
+ ['Violet lime',['#5a1cff','#c8ff00','#ffffff','#ff9ade']],
+ ['Spring',['#00e08a','#0a0a0a','#2a0aff','#ffffff']],
+ ['Sky red',['#6ccfff','#e8001c','#0a0a0a','#1a1aff']],
+ ['Bubblegum',['#ffb3dc','#e8001c','#0a0a0a','#1433ff']],
+ ['Lilac',['#c9b3ff','#2a0aff','#0a0a0a','#d8003a']],
+ ['Butter',['#fff0a0','#ff3a14','#1433ff','#0a0a0a']],
+ ['Bottle',['#004a34','#ffb3dc','#c8ff00','#ffffff']],
+ ['Navy party',['#0a1266','#ff5ab4','#ffe14a','#8fe4ff']],
+ ['Aqua',['#00e6d6','#0a0a0a','#2a0aff','#e0004a']],
+ ['Magenta mint',['#e6007e','#ffffff','#0a0a0a','#8affd2']],
+ ['Ultra pink',['#2a14ff','#ffb0e4','#ffffff','#00ffa2']],
+ ['Sun pink',['#ffc800','#0a0a0a','#d6007a','#2a14ff']],
+ ['Ice',['#cfeaff','#1433ff','#ff2a1a','#0a0a0a']],
+ ['Mint red',['#a8ffd6','#e8001c','#0a0a0a','#2a14ff']],
+ ['Night lime',['#000000','#c8ff00','#ffffff','#ff4fc0']],
+ ['Night red',['#000000','#ff2a1a','#ffffff','#ff9ade']],
+ ['Night cmy',['#000000','#ff3fa4','#3ad4ff','#ffe600','#ffffff']],
+ ['Night orange',['#000000','#ff6a00','#ffd6ee','#9a8cff']],
+ ['Night green',['#000000','#00ff8c','#ffffff','#5a78ff']],
+ ['White red',['#ffffff','#0a0a0a','#ff2a1a']],
+ ['White blue',['#ffffff','#1433ff','#ff3a14','#ff3fa4']],
+ ['White violet',['#ffffff','#5a1cff','#0a0a0a','#ff5a00']],
+];
 function mkBrk(type,on,o={}){return Object.assign({on,type,op:0,p:BREAKS[type].ps.map(q=>q[4]),sp:0,env:0,ew:.5},o)}
 const DEF={
  fmt:'3:4',q:.75,aa:true,loop:8,seed:1234,
@@ -253,7 +286,9 @@ const DEF={
  unit:'letter',wvar:.5,hvar:0,rotj:0,jit:0,gsx:1,gsy:1,swave:0,swf:1,smo:'stretch',samt:.5,sspd:1,
  flat:0,frun:3,flatK:.32,flatSh:1.6,flatSx:2.2,salign:'center',flatFl:.3,fspd:0,
  axA:90,axR:'upright',axC:.9,axKeep:false,axZig:.3,axLines:false,axFlip:false,fanS:10,fanB:-4,fanP:1.2,fanPv:0,tumV:'right',bkCols:9,bkCrowd:.6,bkRot:.6,ls:false,lsP:6,lsS:.5,lsA:0,lsD:1,worn:0,grav:'still',gcyc:1,gfall:.55,gbnc:.5,gspin:.6,
- crop:0,cropR:.3,lgrad:'off',dood:0,doodW:1,syms:'№%:,.;()_+*#&@!?/',smear:0,smearA:0,smearK:true,extN:6,
+ pnRows:4,pnCols:3,pnTorn:.4,pnFx:'mix',pnStrip:6,pnAmt:.5,pnAcc:.35,pnInv:.3,pnZoom:.3,pnJump:4,pnSeed:7,
+ trN:36,trJit:.4,trSz:1,trBend:.6,trWave:1,trGap:.3,trGrow:.5,trLean:.5,trFlow:1,trSeed:3,extB:0,trk:0,trkJ:8,
+ cfix:false,crop:0,cropR:.3,lgrad:'off',dood:0,doodW:1,syms:'№%:,.;()_+*#&@!?/',smear:0,smearA:0,smearK:true,extN:6,
  fmode:'mono',box:'none',boff:1,bgrad:false,bpad:.08,ext:0,extA:135,extM:'shade',ol:0,fa:1,
  brk:[mkBrk('slices',true,{p:[.06,9,0],sp:1}),mkBrk('liquify',false),mkBrk('shatter',false)],
  echoN:0,echoD:.012,echoA:270,echoF:.75,echoT:0,ghost:'off',ghA:.6,bleed:0,rgb:0,rgbA:0,rgbM:0,grain:0,
@@ -665,6 +700,44 @@ function layoutTitle(ph,box){
         put(k,q0,{x:q0.x+gv[0]*(al*ea-bo)+pp[0]*pe*ep,y:q0.y+gv[1]*(al*ea-bo)+pp[1]*pe*ep,
           rot:lerp(q0.rot,q1.rot,ep)+Math.sin(Math.PI*e)*P.gspin*(hsh(k*3.3+i1)-.5)*4,sz:lerp(q0.sz,q1.sz,ep),a:lerp(q0.aa,q1.aa,ep),sx:lerp(q0.mir,q1.mir,ep)})});
     }
+  }else if(P.arr==='panels'){
+    /* the sheet cut into tiles; every tile carries a word stretched to its size, in its own colours, some of them torn
+       line by line (tearPanels). Jump recuts the sheet a few times per loop: hard cuts, no swaying */
+    const k=P.pnJump>0?Math.floor(ph*P.pnJump)%P.pnJump:0,sd=P.pnSeed*13.7+k*71.3,h=(a,b)=>hsh(sd+a*7.31+b*2.17);
+    const ws=lines0.join(' ').split(/\s+/),nR=Math.max(1,P.pnRows|0),E=box[4]||{},gp=Math.max(1,Math.round(u*1.2));
+    const yA=E.nt?Y0:0,yB=E.nb?Y1:RH,rw=[];for(let r=0;r<nR;r++)rw.push(.45+2.1*Math.pow(h(r,1),1.6));
+    const rs=rw.reduce((a,b)=>a+b,0),ps=[];let y=yA,wi0=k*2;
+    rw.forEach((v,r)=>{const y2=r===nR-1?yB:Math.round(y+(yB-yA)*v/rs),nc=1+Math.floor(h(r,2)*Math.max(1,P.pnCols)),cw=[];
+      for(let c=0;c<nc;c++)cw.push(.5+h(r,c+10)*1.3);const cs=cw.reduce((a,b)=>a+b,0);let x=0;
+      cw.forEach((q,c)=>{const x2=c===nc-1?RW:Math.round(x+RW*q/cs);ps.push({x:Math.round(x),y:Math.round(y),w:x2-Math.round(x),h:y2-Math.round(y),r,c});x=x2});y=y2});
+    const bigI=ps.reduce((b,q,i)=>q.w*q.h>ps[b].w*ps[b].h?i:b,0),g0=P.pal[0],onAcc=onBox(P.acc,0);
+    /* the accent moves on by one tile per cut; the biggest tile stays clean, so the title always reads */
+    const accI=(P.pnSeed+k)%ps.length;
+    ps.forEach((q,i)=>{const s1=h(i,31),big=i===bigI;
+      const kind=i===accI?(h(i,37)<.5?'accbg':'acc'):s1<P.pnAcc*.6?'acc':s1<P.pnAcc?'accbg':s1<P.pnAcc+P.pnInv?'inv':!big&&s1>.95?'blank':'base';
+      q.bg=kind==='inv'?P.txt:kind==='accbg'?P.acc:null;q.ink=kind==='inv'?g0:kind==='accbg'?onAcc:kind==='acc'?P.acc:P.txt;
+      if(!big&&h(i,41)<P.pnTorn)q.fx=P.pnFx==='mix'?PFX[Math.floor(h(i,43)*PFX.length)]:P.pnFx;q.k=i+k*17;
+      if(kind==='blank'){q.fx=null;return}
+      const nl=clamp(Math.round(q.h/q.w/(big?1.5:.95)),1,3),lh=(q.h-gp*(nl+1))/nl,z=!big&&h(i,47)<P.pnZoom?1.15+h(i,49)*.5:1,clip=[q.x,q.y,q.w,q.h];
+      for(let l=0;l<nl;l++){const wd=ws[(wi0++)%ws.length],a=advs(wd),ch=[...wd],wt=a.map((v,j)=>v*Math.max(.35,1+Math.min(.8,P.wvar)*(h(i*9+j,l+53)-.5))),ts=wt.reduce((a,b)=>a+b,0);
+        const W1=(q.w-gp*4)*z,sz=lh*z/CAP,cy=q.y+gp+l*(lh+gp)+lh/2;let x=q.x+q.w/2-W1/2+(z-1)*q.w*(h(i,51)-.5);
+        ch.forEach((c,j)=>{const pw=W1*wt[j]/ts,aa=a[j]*sz/100;out.push(mkPiece(c,gi++,i,l,x+pw/2,cy,sz,aa,{sx:pw/aa*.985,col:q.ink,clip}));x+=pw})}});
+    out.panels=ps;
+  }else if(P.arr==='trail'){
+    /* slab stack: every letter is a pack of flat coloured slabs with a thin outline, packed along a bending path; the word
+       reads from the top down. Colour flow moves the inks one way through the stack, whole turns per loop */
+    const all=[...lines0.join('').replace(/\s+/g,'')],cols=all.length<=9?[all]:titleLines(all.length<=20?2:3).map(l=>[...l.replace(/\s+/g,'')]),nC=cols.length,cwid=W/nC,SC=slabInks(),m=SC.length,fl=Math.floor(ph*m*Math.abs(P.trFlow)*2)%m*(P.trFlow<0?-1:1);
+    cols.forEach((ch,c)=>{const n=ch.length,q=Math.max(2,Math.round(P.trN/nC/n)),s0=P.trSeed*3.1+c*5.7,dirn=hsh(s0)<.5?-1:1;
+      const base=Math.min(cwid*.62,Math.max(H/n*1.35,H*.17))*P.trSz,xm=X0+cwid*(c+.5),room=Math.max(0,cwid/2-base*.35);
+      const at=t=>{const g=1+P.trGrow*(t-.35),sw=Math.sin(Math.PI*P.trWave*t+hsh(s0+1)*Math.PI);
+        return {x:xm+dirn*room*P.trBend*sw,y:Y0+base*.42+(H-base*.95)*t,g}};
+      /* bottom letter first, so each one lies on top of the letter below it */
+      for(let j=n-1;j>=0;j--)for(let k=0;k<q;k++){
+        const t=clamp((j+1-(k/(q-1))*(1-P.trGap*.7))/n),o=at(t),d=at(Math.min(1,t+.02)),sz=base*o.g/CAP,a100=advs(ch[j])[0],aa=a100*sz/100;
+        const jx=(hsh(s0+j*5.1+k*1.7)-.5)*P.trJit*base*.32,jy=(hsh(s0+j*2.3+k*4.9)-.5)*P.trJit*H/n/q*.8;
+        const ang=(hsh(s0+j*7.7+k*3.1)-.5)*P.trJit*.3+clamp(-(d.x-o.x)/Math.max(1,d.y-o.y),-1.2,1.2)*P.trLean+(hsh(j*3.7+s0)-.5)*.25;
+        out.push(mkPiece(ch[j],gi+j,c,c,o.x+jx,o.y+jy,sz,aa,{rot:ang,sx:Math.min(1.9,Math.max(1,base*.8/(a100*base/CAP/100))),col:SC[(((k+j*2+fl)%m)+m)%m],slab:true}))}
+      gi+=n});
   }else if(P.arr==='brick'){
     /* letter wall (le mur): the title's letters, repeated, packed into columns of different widths. A share of them is
        turned a quarter or half turn; each letter is fitted to its column, and towards the bottom they crowd and overprint */
@@ -719,9 +792,9 @@ function layoutTitle(ph,box){
   /* sculpt: per unit stretch, squash, turn and shift; plus a static size wave and the motions */
   const n=Math.max(1,gi),spd=Math.max(1,P.sspd|0),am=P.samt;
   out.forEach(p=>{const s=p.sz;
-    if(P.arr!=='fill'&&P.arr!=='stack'&&P.arr!=='stairs'&&P.arr!=='grid'&&P.arr!=='repeat')p.sx*=Math.max(.2,1+P.wvar*(hu(p,1)-.5)*1.6);
+    if(P.arr!=='fill'&&P.arr!=='stack'&&P.arr!=='stairs'&&P.arr!=='grid'&&P.arr!=='repeat'&&P.arr!=='panels')p.sx*=Math.max(.2,1+P.wvar*(hu(p,1)-.5)*1.6);
     if(P.arr!=='fill')p.sy*=Math.max(.2,1+P.hvar*(hu(p,2)-.5)*1.6);else p.sy*=Math.max(.3,1-P.hvar*.6*hu(p,2));
-    if(P.arr!=='rings'&&P.arr!=='tumble'&&P.arr!=='column'&&P.arr!=='fan')p.rot+=(P.arr==='brick'?.15:1)*P.rotj*(hu(p,3)-.5)*Math.PI*.7;
+    if(P.arr!=='rings'&&P.arr!=='tumble'&&P.arr!=='column'&&P.arr!=='fan'&&P.arr!=='panels')p.rot+=(P.arr==='brick'?.15:1)*P.rotj*(hu(p,3)-.5)*Math.PI*.7;
     p.x+=P.jit*(hu(p,4)-.5)*s*.7;p.y+=P.jit*(hu(p,5)-.5)*s*.7;
     if(P.arr!=='fill'&&P.arr!=='repeat'){p.sx*=P.gsx}p.sy*=P.gsy;
     if(P.swave)p.sy*=Math.max(.15,1+P.swave*Math.sin(TAU*(p.i/n)*Math.max(.5,P.swf)));
@@ -732,7 +805,7 @@ function layoutTitle(ph,box){
   });
   /* fall flat (The Low End Theory): runs of 1…N letters inside a word lie down on the floor — squashed, stretched,
      leaning, sometimes mirrored — around their own baseline. Fall cycles make them stand up and fall again (seamless). */
-  if(P.flat>0){let run=[],runs=[],len=0,id=0;
+  if(P.flat>0&&P.arr!=='panels'&&P.arr!=='trail'){let run=[],runs=[],len=0,id=0;
     const close=()=>{if(run.length)runs.push(run);run=[]};
     out.forEach((p,k)=>{const prev=out[k-1];
       if(!prev||prev.l!==p.l||prev.w!==p.w||run.length>=len||Math.abs(p.y-prev.y)>p.sz*.2){close();len=1+Math.floor(hsh(id*5.3+p.i*.7+2)*Math.max(1,P.frun));id++}
@@ -754,11 +827,17 @@ const boxKey=p=>curBand?p.l:P.box==='letter'||P.box==='some'?p.i:P.box==='word'?
 const someBox=p=>P.box!=='some'||hsh(p.i*2.9+4)<.45;
 /* with boxes the letter takes the box colour shifted along the palette, so it never matches its own box */
 function pieceCol(p,shift){
-  if((P.box!=='none'&&someBox(p))||curBand){const n=clamp(P.nCol|0,2,6)-1;if(n<2)return P.pal[0];return palC(1+boxKey(p)+1+((Math.max(1,shift)-1)%(n-1)))}
+  if(p.col)return p.col;
+  if((P.box!=='none'&&someBox(p))||curBand){const n=clamp(P.nCol|0,2,6)-1;if(n<2)return P.pal[0];if(P.cfix)return onBox(boxCol(p),boxKey(p)+shift);return palC(1+boxKey(p)+1+((Math.max(1,shift)-1)%(n-1)))}
   const k=P.fmode==='letter'?p.i:P.fmode==='word'?p.w:P.fmode==='line'?p.l:-1;return k<0?P.txt:palC(1+k)}
+/* the letter on a box: the next ink that clearly stands off the box (the ground counts too), else the best one there is */
+const OB=new Map();
+function onBox(box,k){const n=clamp(P.nCol|0,2,6),key=box+k%n+P.pal.join();let v=OB.get(key);if(v)return v;
+  const cand=Array.from({length:n},(_,i)=>P.pal[(k+i)%n]);v=cand.find(c=>cRatio(c,box)>=4)||cand.sort((a,b)=>cRatio(b,box)-cRatio(a,box))[0];
+  if(OB.size>500)OB.clear();OB.set(key,v);return v}
 function boxCol(p){return palC(1+boxKey(p))}
 /* draw one letter in its own frame: centre, turn, stretch */
-function inFrame(c,p,f){c.save();c.translate(p.x,p.y);if(p.m)c.transform(p.m[0],p.m[1],p.m[2],p.m[3],0,0);if(p.rot)c.rotate(p.rot);c.scale(p.sx,p.sy);f();c.restore()}
+function inFrame(c,p,f){c.save();if(p.clip){c.beginPath();c.rect(...p.clip);c.clip()}c.translate(p.x,p.y);if(p.m)c.transform(p.m[0],p.m[1],p.m[2],p.m[3],0,0);if(p.rot)c.rotate(p.rot);c.scale(p.sx,p.sy);f();c.restore()}
 function shadeHex(h,k){return rgbS(hex2rgb(h),k)}
 /* the letter's own cell: its advance (plus tracking) by its cap height (plus padding) */
 const cellOf=p=>{const pad=P.bpad*p.sz;return [-(p.a*(1+P.track*1.2)+.6/Math.abs(p.sx))/2,-p.sz*CAP/2-pad,p.a*(1+P.track*1.2)+.6/Math.abs(p.sx),p.sz*CAP+2*pad]};
@@ -773,6 +852,44 @@ function glyph(c,p,stroke){
     const z=1+P.crop*(.4+1.8*hsh(p.i*3.3+7)),q=hsh(p.i*9.1+2);c.translate((hsh(p.i*5.1)-.5)*cw*.9,(hsh(p.i*6.7)-.5)*chh*.9);
     if(q<P.cropR)c.rotate(Math.PI/2*(1+Math.floor(hsh(p.i*4.4)*3)));if(hsh(p.i*7.7+1)<P.cropR*.5)c.scale(-1,1);c.scale(z,z)}
   stroke?c.strokeText(p.ch,x0,y0):c.fillText(p.ch,x0,y0)}
+/* slab inks: the palette without black, which would swallow the outlines; white fills in when too few are left */
+const slabInks=()=>{const a=[...new Set(P.pal.slice(1,clamp(P.nCol|0,2,6)))].filter(c=>relL(c)>.02);if(!a.length||(a.length<3&&!a.includes('#ffffff')&&P.pal[0]!=='#ffffff'))a.push('#ffffff');if(a.length<2)a.push(cRatio(P.acc,P.pal[0])>1.2&&!a.includes(P.acc)?P.acc:'#9a9a9a');return a};
+/* one flat slab: fill plus a thin dark outline */
+function slab(c,p,col){inFrame(c,p,()=>{c.fillStyle=col;glyph(c,p);c.strokeStyle='#0a0a0a';c.lineJoin='round';c.lineWidth=Math.max(.8,1.9*RH/1000)/Math.sqrt(Math.abs(p.sx*p.sy));c.strokeText(p.ch,-p.a/2,p.sz*CAP/2)})}
+/* tear tiles: the finished tile is copied and laid back in thin rows, each taken from another place (wraps inside the tile) */
+const pcv=document.createElement('canvas'),pctx=pcv.getContext('2d');
+function tearPanels(c,ps){
+  const u=RH/1000,sh=Math.max(1,Math.round(P.pnStrip*u)),A=P.pnAmt;
+  c.save();c.globalAlpha=1;c.globalCompositeOperation='source-over';c.imageSmoothingEnabled=false;
+  ps.forEach(q=>{if(!q.fx||q.w<4||q.h<4)return;
+    if(pcv.width<q.w||pcv.height<q.h){pcv.width=Math.max(pcv.width,q.w);pcv.height=Math.max(pcv.height,q.h)}
+    pctx.clearRect(0,0,q.w,q.h);pctx.drawImage(tcv,q.x,q.y,q.w,q.h,0,0,q.w,q.h);c.clearRect(q.x,q.y,q.w,q.h);
+    const H=(a,b)=>hsh(q.k*9.13+P.pnSeed*3.3+a*1.37+b*5.9),N=Math.ceil(q.h/sh),sm=(v,b)=>{const i=Math.floor(v),f=v-i;return H(i,b)+(H(i+1,b)-H(i,b))*f*f*(3-2*f)};
+    let hold=0,src=0;
+    for(let i=0;i<N;i++){const y=i*sh,h=Math.min(sh,q.h-y);let sy=y,off=0;
+      if(q.fx==='wave')off=((sm(i*sh/(26*u),1)-.5)*1.1+(sm(i*sh/(70*u),2)-.5)*1.6)*A*q.w*.16;
+      else if(q.fx==='tear'){const b=Math.floor(i/(3+Math.floor(H(1,7)*6)));off=(H(b,3)<.3+A*.45?(H(b,4)-.5)*A*q.w*.45:0)+(H(i,5)-.5)*A*q.w*.05}
+      else if(q.fx==='comb'){const b=Math.floor(i/(8+Math.floor(H(2,7)*14)));sy=H(b,3)*q.h;off=(i%2?1:-1)*sh*(.8+A*2.2)}
+      else if(q.fx==='hash'){sy=clamp(y/q.h+(H(i,3)-.5)*A*.9)*q.h;off=(H(i,4)-.5)*A*q.w*.22}
+      else{if(hold<=0){src=y;hold=H(i,3)<A*.75?2+Math.floor(H(i,4)*16*A*(.4+y/q.h)):1}hold--;sy=src;off=(H(i,5)-.5)*A*q.w*.03}
+      sy=Math.min(q.h-h,Math.max(0,Math.round(sy)));off=((Math.round(off)%q.w)+q.w)%q.w;
+      c.drawImage(pcv,0,sy,q.w-off,h,q.x+off,q.y+y,q.w-off,h);
+      if(off)c.drawImage(pcv,q.w-off,sy,off,h,q.x,q.y+y,off,h)}});
+  c.restore()}
+/* tracking marks: thin frames on the letters with their real coordinates, as in computer vision overlays; they jump */
+function drawTrack(c,ph,pieces){
+  const n=P.trk|0;if(!n)return;const last={};pieces.forEach((p,i)=>{last[p.i]=i});const L=Object.values(last).map(i=>pieces[i]).filter(p=>p.x>0&&p.x<RW&&p.y>0&&p.y<RH);if(!L.length)return;
+  const u=RH/1000,k=Math.floor(ph*Math.max(1,P.trkJ))%Math.max(1,P.trkJ),g=P.pal[0],ink=P.txt;let prev=null;
+  const two=(f,w)=>{c.strokeStyle=g;c.lineWidth=w+1.8*u;f();c.strokeStyle=ink;c.lineWidth=w;f()};
+  c.save();c.font=`500 ${9.5*u}px "IBM Plex Mono"`;c.textAlign='left';c.textBaseline='alphabetic';if(HAS_LS)c.letterSpacing='0px';
+  for(let i=0;i<n;i++){const h=b=>hsh(i*11.3+k*37.1+b*4.7+P.pnSeed),p=L[Math.floor(h(1)*L.length)],turn=Math.abs(Math.sin(p.rot))>.7;
+    let w=Math.min(RW*.5,p.a*Math.abs(p.sx)),hh=Math.min(RH*.4,p.sz*CAP*Math.abs(p.sy));if(turn)[w,hh]=[hh,w];w*=.35+.65*h(2);hh*=.3+.7*h(3);
+    const x=p.x+(h(4)-.5)*w*.6,y=p.y+(h(5)-.5)*hh*.8,r=4*u;
+    if(prev&&h(6)<.6)two(()=>{c.beginPath();c.moveTo(...prev);c.lineTo(x,y);c.stroke()},.7*u);
+    two(()=>c.strokeRect(x-w/2,y-hh/2,w,hh),1*u);two(()=>{c.beginPath();c.moveTo(x-r,y);c.lineTo(x+r,y);c.moveTo(x,y-r);c.lineTo(x,y+r);c.stroke()},1*u);
+    const tx=(x/RW).toFixed(2)+' '+(y/RH).toFixed(2),tw=c.measureText(tx).width,lx=clamp(x-w/2,2*u,RW-tw-6*u),ly=Math.max(12*u,y-hh/2-3*u);
+    c.fillStyle=ink;c.fillRect(lx-2*u,ly-9*u,tw+4*u,12*u);c.fillStyle=g;c.fillText(tx,lx,ly);prev=[x,y]}
+  c.restore()}
 function drawTitle(c,pieces){
   c.save();c.textAlign='left';c.textBaseline='alphabetic';if(HAS_LS)c.letterSpacing='0px';
   const u=RH/1000;curBand=!!pieces.bands;
@@ -780,15 +897,20 @@ function drawTitle(c,pieces){
   if(pieces.bands)pieces.bands.forEach(b=>{const q=b.pts,col=palC(1+b.l);
     if(P.bgrad){const g=c.createLinearGradient(q[0][0],q[0][1],q[1][0],q[1][1]);g.addColorStop(0,col);g.addColorStop(1,palC(2+b.l));c.fillStyle=g}else c.fillStyle=col;
     c.beginPath();q.forEach((v,k)=>k?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()});
+  if(pieces.panels)pieces.panels.forEach(q=>{if(q.bg){c.fillStyle=q.bg;c.fillRect(q.x,q.y,q.w,q.h)}});
   /* boxes behind the letters (a box covers the letter's advance plus tracking, so neighbours in a word/line merge) */
-  if(P.box!=='none'&&!curBand)pieces.forEach(p=>{if(!someBox(p))return;const [x,y,w,h]=cellOf(p);
+  if(P.box!=='none'&&!curBand&&!pieces.panels&&P.arr!=='trail')pieces.forEach(p=>{if(!someBox(p))return;const [x,y,w,h]=cellOf(p);
     const col=boxCol(p);inFrame(c,p,()=>{
       if(P.bgrad){const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,col);g.addColorStop(1,palC(2+boxKey(p)));c.fillStyle=g}else c.fillStyle=col;
       c.fillRect(x,y,w,h)})});
   const shift=(P.box!=='none'||curBand)?Math.max(1,P.boff|0):0;
   if(P.fa<1){c.globalAlpha=P.fa;c.globalCompositeOperation=lum(hex2rgb(P.pal[0]))>.5?'multiply':'screen'} /* overlaps darken on light grounds, glow on dark ones */
   /* extrusion: copies stepped back along the angle, front to back colours; long ones reach far (Nice to meet you) */
-  if(P.ext>0){const ang=P.extA*Math.PI/180;
+  if(P.ext>0&&P.extM==='slabs'){const n=Math.max(2,P.extN|0),SC=slabInks(),fl=SC.length;
+    pieces.forEach(p=>{if(p.slab)return;const st=P.ext*p.sz*.5/n;let x=0,y=0;const pos=[];
+      for(let k=1;k<=n;k++){const a=(P.extA+P.extB*(k/n))*Math.PI/180;x+=Math.cos(a)*st;y+=Math.sin(a)*st;pos.push([x,y])}
+      c.font=TFONT(p.sz);for(let k=n;k>=1;k--)slab(c,Object.assign({},p,{x:p.x+pos[k-1][0],y:p.y+pos[k-1][1]}),SC[(k+p.i)%fl])})}
+  if(P.ext>0&&P.extM!=='slabs'&&P.arr!=='trail'){const ang=P.extA*Math.PI/180;
     pieces.forEach(p=>{const D=P.ext*p.sz*.5,n=Math.min(160,Math.max(2,Math.ceil(D/(1.2*u)))),dx=Math.cos(ang)*D/n,dy=Math.sin(ang)*D/n,base=pieceCol(p,shift);
       c.font=TFONT(p.sz);
       for(let k=n;k>=1;k--){let col;
@@ -796,9 +918,11 @@ function drawTitle(c,pieces){
         else if(P.extM==='solid')col=P.acc;else col=shadeHex(base,.35+.35*(1-k/n));
         c.fillStyle=col;const q=Object.assign({},p,{x:p.x+dx*k,y:p.y+dy*k});inFrame(c,q,()=>glyph(c,p))}})}
   pieces.forEach(p=>{c.font=TFONT(p.sz);const col=pieceCol(p,shift);
+    if(p.slab||(P.ext>0&&P.extM==='slabs')){slab(c,p,col);return}
     inFrame(c,p,()=>{if(P.ol>0){c.strokeStyle=letterFill(c,p,col);c.lineWidth=P.ol*u/Math.max(.3,Math.sqrt(Math.abs(p.sx*p.sy)));c.lineJoin='round';glyph(c,p,true)}
       else{c.fillStyle=letterFill(c,p,col);glyph(c,p)}})});
   c.restore();curBand=false;
+  if(pieces.panels)tearPanels(c,pieces.panels);
   if(P.dood>0)drawDoodles(c,pieces);
 }
 /* symbols: punctuation and signs from the title font scattered among the letters (№ % : ; ( ) _ + …), drawn into the
@@ -876,13 +1000,14 @@ function render(ph){
   const E=edgeRows(),u=RH/1000,m=P.marg*u;
   /* the title area leaves room for the top and bottom lines */
   const top=E.nt?E.m+E.nt*E.lh+E.sz*1.2:m,bot=E.nb?E.m+E.nb*E.lh+E.sz*.6:m;
-  const box=[m,Math.max(m,top),RW-m,RH-Math.max(m,bot)];
+  const box=[m,Math.max(m,top),RW-m,RH-Math.max(m,bot),E];
   tctx.setTransform(1,0,0,1,0,0);tctx.globalCompositeOperation='source-over';tctx.globalAlpha=1;tctx.clearRect(0,0,RW,RH);
   const pieces=P.tshow?layoutTitle(ph,box):[];lastPieces=pieces;
   doodPh=ph;drawTitle(tctx,pieces);
   if(P.ewarp)drawEdge(tctx,ph,E);
   ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   if(gl){renderGL(ph);ctx.drawImage(glc,0,0)}else{ctx.fillStyle=P.pal[0];ctx.fillRect(0,0,RW,RH);ctx.drawImage(tcv,0,0)}
+  if(P.trk>0&&P.tshow)drawTrack(ctx,ph,pieces);
   if(!P.ewarp)drawEdge(ctx,ph,E);
 }
 let clock=0,playing=true,last=performance.now(),dirty=true;
@@ -902,7 +1027,7 @@ function frame(now){
 function rq(q){let v=q[5]?rf(q[5][0],q[5][1]):rf(q[1],q[2]);if(q[3]>=1)v=Math.round(v);else v=Math.round(v/q[3])*q[3];return +clamp(v,q[1],q[2]).toFixed(4)}
 function randFont(){if(!USERF[P.rfont]){P.rfont=pick(Object.keys(READ_FONTS).filter(n=>!USERF[n]));P.rax={}}P.tw=R()<.6?900:pick([400,500,700])}
 function randArrange(){
-  P.arr=wpick({fill:3,stack:1.4,stairs:1,grid:1,repeat:1.6,rings:.8,tumble:.9,column:.3,axis:1.6,fan:1.1,brick:1.2});
+  P.arr=wpick({fill:3,stack:1.4,stairs:1,grid:1,repeat:1.6,rings:.8,tumble:.9,column:.3,axis:1.6,fan:1.1,brick:1.2,panels:2.4,trail:1.7});
   P.marg=ri(20,60);P.lead=r2(0,.4);P.track=R()<.7?r2(-.02,.06):r2(.08,.3);P.span=r2(.7,1);P.salign=R()<.5?'left':'center';
   P.rows=P.arr==='rings'?ri(4,9):ri(5,16);P.rshift=r2(.1,.9);P.scroll=pick([0,1,1,-1,2]);
   if(P.arr==='column'){P.lead=r2(0,.15);P.track=0}
@@ -912,8 +1037,13 @@ function randArrange(){
   P.axZig=R()<.5?r2(.1,.8):0;P.axLines=R()<.4;P.axFlip=R()<.3;
   if(P.arr==='axis'){P.lead=r2(0,.5);P.track=0}
   P.bkCols=ri(4,10);P.bkCrowd=r2(0,1);P.bkRot=r2(.3,.85);
+  randPanels();randTrail();
   P.fanS=r2(3,15);P.fanB=r2(-12,12);P.fanP=r2(.3,2);P.fanPv=ri(0,1);if(P.arr==='fan')P.lead=r2(0,.3);
 }
+function randPanels(){
+  P.pnRows=ri(2,6);P.pnCols=ri(1,4);P.pnTorn=r2(.15,.75);P.pnFx=R()<.7?'mix':pick(PFX);P.pnStrip=r2(2.5,12);P.pnAmt=r2(.2,1);
+  P.pnAcc=r2(.1,.5);P.pnInv=r2(.05,.45);P.pnZoom=r2(0,.6);P.pnJump=pick([0,2,3,4,4,6]);P.pnSeed=ri(1,999)}
+function randTrail(){P.trN=ri(20,64);P.trJit=R()<.75?r2(.15,1):0;P.trSz=r2(.95,1.5);P.trBend=r2(.2,1);P.trWave=r2(.5,2.4);P.trGap=r2(.3,1);P.trGrow=r2(-.3,1);P.trLean=r2(0,1);P.trFlow=pick([0,1,1,-1,2]);P.trSeed=ri(1,999)}
 function randSculpt(){
   P.unit=wpick({letter:3,word:1.2,line:.6});
   P.wvar=R()<.7?r2(.2,1):0;P.hvar=R()<.35?r2(.2,.8):0;P.rotj=R()<.2?r2(.05,.4):0;P.jit=R()<.2?r2(.05,.4):0;
@@ -924,12 +1054,13 @@ function randSculpt(){
 }
 function randFill(){
   P.fmode=wpick({mono:3,letter:1.2,word:1,line:1});
-  P.box=wpick({none:4,letter:.8,some:.6,word:.8,line:1.2});P.boff=ri(1,3);P.bgrad=R()<.3;P.bpad=r2(.02,.2);
-  P.ext=R()<.18?r2(.1,.8):0;P.extA=ri(0,359);P.extM=wpick({shade:1,stripes:1,solid:.6});
+  P.box=wpick({none:4,letter:.8,some:.6,word:.8,line:1.2});P.boff=ri(1,3);P.bgrad=false;P.bpad=r2(.02,.2);
+  P.ext=R()<.18?r2(.1,.8):0;P.extA=ri(0,359);P.extM=wpick({stripes:1,solid:1,slabs:1.3});P.extB=R()<.6?ri(-150,150):0; /* Shade and two-ink gradients mix inks into mud: by hand only */
   if(P.ext&&R()<.35)P.ext=r2(1.5,3.5);P.extN=ri(3,10);
   P.crop=R()<(['grid','repeat'].includes(P.arr)?.35:.1)?r2(.3,1):0;P.cropR=r2(0,.5);
-  P.lgrad=R()<.15?pick(['two','fade']):'off';P.dood=R()<.15?ri(3,14):0;P.doodW=r2(.4,1.4);
-  P.ol=R()<.08?r2(1,4):0;P.fa=P.arr==='column'||R()<.08?r2(.5,.85):1;
+  P.lgrad=R()<.08?'fade':'off';P.dood=R()<.15?ri(3,14):0;P.doodW=r2(.4,1.4);
+  P.trk=R()<(P.arr==='panels'?.5:.06)?ri(4,18):0;P.trkJ=pick([4,8,8,12]);
+  P.ol=R()<.08?r2(1,4):0;P.fa=1;
 }
 function randBreak(i){
   const type=wpick({slices:1.8,liquify:1.5,slit:1.1,shatter:1.1,tear:1,fold:.8,lens:.8,swirl:.6,persp:.8,polar:.25,quant:.6,elastic:1.1});
@@ -947,7 +1078,7 @@ function randFinish(){
   P.ls=R()<.12;P.lsP=r2(3,12);P.lsS=r2(.2,1);P.lsA=R()<.6?pick([0,90]):ri(0,179);P.lsD=r2(.7,1);
   P.worn=R()<(P.arr==='brick'?.45:.12)?r2(.3,1):0;
   P.smear=R()<.12?r2(.015,.08):0;P.smearA=R()<.5?pick([0,90,180,270]):ri(0,359);P.smearK=R()<.6;
-  P.bleed=R()<.15?r2(.3,1):0;P.rgb=R()<.22?r2(.002,.008):0;P.rgbA=ri(0,359);P.rgbM=ri(0,1);P.grain=R()<.25?r2(.1,.5):0;
+  P.bleed=R()<.15?r2(.3,1):0;P.rgb=R()<.22?r2(.002,.008):0;P.rgbA=ri(0,359);P.rgbM=ri(0,1);P.grain=R()<.12?r2(.08,.22):0;
 }
 function randEdge(){
   P.epos=pick(['split','split','split','split','top','bottom']);P.esrc=R()<.2?'all':'desc';P.efont=pick(['body','body','mono','title']);P.ewt=pick([400,500,500,700]);
@@ -956,48 +1087,27 @@ function randEdge(){
 }
 function setPalette(pl){const c=pl[1];P.pal=[0,1,2,3,4,5].map(i=>c[i%c.length]);P.nCol=Math.max(2,c.length);P.txt=pl[2];P.acc=pl[3]}
 function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
-/* colours are generated from scratch every time (no reference palettes), in OKLCH so lightness and colourfulness are
-   even across hues. Random picks one of a few print-like structures (paper + ink, two-colour print, dark + glow,
-   loud ground, tonal, playful set), then random hues inside it; inks always stay clearly apart from the ground. */
-function oklch(L,C,h){
-  const toHex=c=>{const a=h*Math.PI/180,A=c*Math.cos(a),B=c*Math.sin(a);
-    const l=(L+.3963377774*A+.2158037573*B)**3,m=(L-.1055613458*A-.0638541728*B)**3,s2=(L-.0894841775*A-1.291485548*B)**3;
-    const lin=[4.0767416621*l-3.3077115913*m+.2309699292*s2,-1.2684380046*l+2.6097574011*m-.3413193965*s2,-.0041960863*l-.7034186147*m+1.707614701*s2];
-    return lin};
-  let c=C,lin=toHex(c);for(let i=0;i<24&&lin.some(v=>v<-.001||v>1.001);i++){c*=.9;lin=toHex(c)} /* pull chroma back into sRGB */
-  return '#'+lin.map(v=>{v=clamp(v);v=v<=.0031308?12.92*v:1.055*Math.pow(v,1/2.4)-.055;return Math.round(clamp(v)*255).toString(16).padStart(2,'0')}).join('')}
-const okL=hex=>{const lin=hex2rgb(hex).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));
-  const l=Math.cbrt(.4122214708*lin[0]+.5363325363*lin[1]+.0514459929*lin[2]),m=Math.cbrt(.2119034982*lin[0]+.6806995451*lin[1]+.1073969566*lin[2]),s2=Math.cbrt(.0883024619*lin[0]+.2817188376*lin[1]+.6299787005*lin[2]);
-  return .2104542553*l+.793617785*m-.0040720468*s2};
+/* contrast ratio (WCAG); big letters need 2.2, the small lines 3.5 */
+const relL=h=>{const f=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4),c=hex2rgb(h);return .2126*f(c[0])+.7152*f(c[1])+.0722*f(c[2])};
+const cRatio=(a,b)=>{const x=relL(a),y=relL(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+/* Random colours = one hand-picked set (never one of the last ten), its inks in a random order; now and then an ink takes
+   over as the ground. Inks that would melt into the ground are left out; the leading ink also has to carry the small lines */
+let lastInks=[];
 function randColors(){
-  /* the user found the free colours often unpleasant (2026-12-09): clashing complements, brown and olive inks, dark inks on
-     loud grounds. Now about half the rolls take a reference palette as it is; the rest are generated with few hues, which
-     stay close (one hue + its neighbours) or meet a near-neutral; no dark warm inks (they turn brown) */
-  /* the user wants coloured grounds more often (2026-12-09): references with white/black grounds are rarer, loud and tinted grounds lead */
-  const COLG=PALETTES.filter(pl=>{const L=okL(pl[1][0]);return L>.25&&L<.9});
-  if(R()<.3){setPalette(pick(R()<.6&&COLG.length?COLG:PALETTES));return}
-  const H=rf(0,360),hj=(h,d)=>h+rf(-d,d),sch=wpick({paper:.45,print:.55,glow:.6,loud:2.2,tonal:1.3});
-  const warm=h=>{h=((h%360)+360)%360;return h>15&&h<135},
-    paper=()=>[rf(.94,.975),rf(.004,.02),pick([rf(70,95),rf(70,95),rf(230,260)])],
-    night=()=>[rf(.13,.19),rf(.005,.025),rf(240,290)],
-    vivid=h=>[rf(.62,.74),rf(.15,.22),h],
-    deep=h=>warm(h)?[rf(.17,.21),rf(.005,.02),h]:[rf(.3,.4),rf(.11,.16),h],
-    ink=()=>[rf(.14,.19),rf(.003,.015),rf(240,290)],light=h=>[rf(.93,.97),rf(.01,.04),h];
-  let g,inks;
-  if(sch==='paper'){g=paper();inks=[R()<.6?ink():deep(H)];if(R()<.55)inks.push(vivid(hj(H,25)))}
-  else if(sch==='print'){g=R()<.6?[rf(.82,.9),rf(.05,.09),H+rf(150,210)]:paper();inks=[vivid(H),R()<.6?ink():vivid(H+pick([-40,40,-60,60]))]}
-  else if(sch==='glow'){g=night();inks=[vivid(H)];if(R()<.7)inks.push(light(H));else inks.push(vivid(hj(H+pick([-50,50]),10)))}
-  else if(sch==='loud'){g=[rf(.6,.74),rf(.14,.21),H];inks=[R()<.55?ink():light(H)];if(R()<.4)inks.push(R()<.5?light(H):ink())}
-  else{const dark=R()<.5;g=dark?[rf(.2,.3),rf(.07,.12),H]:[rf(.8,.9),rf(.06,.11),H];inks=dark?[light(H),vivid(hj(H,15))]:[deep(H),vivid(hj(H,15))]}
-  /* contrast: an ink too close to the ground in lightness moves away from it (darker on light grounds, lighter on dark) */
-  const gL=g[0];inks=inks.map(([L,C,h])=>{const need=C>.1?.27:.34;if(Math.abs(L-gL)<need)L=gL>.5?Math.max(.12,gL-rf(need+.02,need+.12)):Math.min(.97,gL+rf(need+.02,need+.12));return [L,C,h]});
-  /* yellow only works light: a darkened yellow turns olive, so it moves to orange or green; dark warm inks lose their colour */
-  const clean=([L,C,h])=>{const hh=((h%360)+360)%360;if(C>.06&&L<.74&&hh>62&&hh<128)h=R()<.5?rf(30,45):rf(145,160);if(C>.04&&L<.45&&warm(h))C=.015;return [L,C,h]};
-  g=clean(g);inks=inks.map(clean);
-  const hex=inks.map(q=>oklch(...q)),c=[oklch(...g),...hex],m=c.length;
-  P.pal=[0,1,2,3,4,5].map(i=>c[i%m]);P.nCol=Math.max(2,m);P.txt=hex[0];P.acc=hex[hex.length>1?1:0];
+  setInks(pick(INKS.filter(q=>!lastInks.includes(q[0]))),true)}
+function setInks(pl,swap){lastInks=[...lastInks,pl[0]].slice(-10);
+  let [g,...ink]=pl[1];
+  const loud=ink.filter(c=>!['#ffffff','#0a0a0a'].includes(c));
+  if(swap&&loud.length&&R()<.2){const n=pick(loud),r=[g,...ink].filter(c=>c!==n);if(r.filter(c=>cRatio(c,n)>=3.5).length>1){ink=r;g=n}}
+  ink=ink.filter(c=>cRatio(c,g)>=2.2).sort(()=>R()-.5);
+  const lead=ink.findIndex(c=>cRatio(c,g)>=3.5);if(lead>0)ink.unshift(ink.splice(lead,1)[0]);
+  const c=[g,...ink],m=c.length;
+  P.pal=[0,1,2,3,4,5].map(i=>c[i%m]);P.nCol=Math.max(2,m);P.txt=ink[0];P.acc=ink[ink.length>1?1:0];
+  P.cfix=true;if(P.ecol!==-1&&cRatio(edgeColor(),g)<3.5)P.ecol=-1;
 }
 function randAll(){randFont();randArrange();randSculpt();randFill();randBreaks();randFinish();randEdge();randColors();
+  /* a set of inks should show: most posters use more than one */
+  if(P.nCol>3&&P.fmode==='mono'&&R()<.6)P.fmode=wpick({word:1.3,line:1.3,letter:.8});
   /* boxes in one colour family with the letters would vanish: per-letter colours need 3+ colours */
   if(P.nCol<3&&P.fmode!=='mono')P.fmode='mono';
   if(P.box!=='none'&&P.nCol<3)P.box='none';
@@ -1005,11 +1115,15 @@ function randAll(){randFont();randArrange();randSculpt();randFill();randBreaks()
   if(P.rgb&&lum(hex2rgb(P.pal[0]))>.5)P.rgb=+(P.rgb*.6).toFixed(4);
   /* clean randomness: two breaks share one budget, and a broken title keeps its letters steady */
   /* complexity budget: a poster carries one or two strong ideas, not all of them at once */
-  const strong=[P.ls,P.crop>0,P.ext>1,['axis','fan','tumble','rings','column','brick'].includes(P.arr),P.flat>0,P.smear>0,P.dood>0,P.box!=='none'].filter(Boolean).length;
+  const strong=[P.ls,P.crop>0,P.ext>1,['axis','fan','tumble','rings','column','brick','panels','trail'].includes(P.arr),P.flat>0,P.smear>0,P.dood>0,P.box!=='none'].filter(Boolean).length;
   if(strong>=1&&R()<(P.arr==='brick'?.7:.45))P.brk[0].on=false;
   /* the letter wall is busy by itself: flat ink, few extras */
   if(P.arr==='brick'){P.rotj=Math.min(P.rotj,.2);P.jit=0;P.flat=0;P.crop=0;P.ext=0;P.smear=0;P.echoN=0;P.ghost='off';P.bleed=0;P.lgrad='off';P.dood=0;
     if(R()<.7)P.box='none';if(R()<.5)P.fmode='mono';P.brk.forEach(b=>{if(b.on)b.p[0]=+(b.p[0]*.5).toFixed(4)})}
+  /* tiles and slab stacks are complete pictures: clean ink, a break only now and then, no swaying letters */
+  if(P.arr==='panels'||P.arr==='trail'){P.jit=0;P.rotj=0;P.flat=0;P.crop=0;P.ext=0;P.dood=0;P.ls=false;P.smear=0;P.echoN=0;P.ghost='off';P.bleed=0;P.ol=0;P.lgrad='off';P.box='none';P.swave=0;P.hvar=0;P.wvar=P.arr==='trail'?0:Math.min(P.wvar,.6);P.gsx=P.gsy=1;P.smo='none';
+    if(R()<.7)P.rgb=0;if(R()<.75)P.worn=0;P.brk.forEach((b,i)=>{if(i||R()<.8)b.on=false;else b.p[0]=+(b.p[0]*.5).toFixed(4)});if(P.arr==='trail'&&!USERF[P.rfont]){P.tw=900;if(['Instrument Serif','IBM Plex Mono','IBM Plex Sans'].includes(P.rfont)){P.rfont=pick(['Inter','Archivo Black','Anton','Unbounded','Rubik Mono One','Bricolage']);P.rax={}}} /* slabs need a heavy face */
+    if(P.arr==='trail'&&P.nCol<4)setInks(pick(INKS.filter(q=>q[1].length>3)))}
   if(strong>=1){P.brk[1].on=false;P.brk[2].on=false}
   if(strong>=2){P.echoN=0;P.ghost='off';P.bleed=0;if(R()<.5)P.rgb=0;if(P.crop>0||P.ext>1)P.brk[0].on=false}
   if(strong>=3){if(P.smear&&P.dood)P.dood=0;if(P.crop>0&&P.ext>0)P.ext=0;if(P.flat>0&&P.crop>0)P.flat=0}
@@ -1233,6 +1347,11 @@ function buildUI(){
     if(P.grav!=='still'){cRange(d,P,'gcyc',1,4,1,'Cycles');cRange(d,P,'gfall',.2,.9,.01,'Fall time');cRange(d,P,'gbnc',0,1.5,.01,'Bounce');cRange(d,P,'gspin',0,3,.01,'Tumble spin')}}
   if(P.arr==='axis'){cRange(d,P,'axA',-90,90,1,'Axis angle');cSel(d,P,'axR',AXR,'Letters');cRange(d,P,'axC',.05,1,.01,'Across fill');cChk(d,P,'axKeep','Keep proportions');
     cRange(d,P,'axZig',0,1.5,.01,'Zigzag');cChk(d,P,'axLines','Line per axis');cChk(d,P,'axFlip','Mirror every other')}
+  if(P.arr==='panels'){cRange(d,P,'pnRows',1,10,1,'Rows');cRange(d,P,'pnCols',1,6,1,'Columns, max');cRange(d,P,'pnJump',0,12,1,'Cuts per loop');
+    cRange(d,P,'pnTorn',0,1,.01,'Torn tiles');cSel(d,P,'pnFx',PFXN,'Tear');cRange(d,P,'pnAmt',0,1,.01,'Tear amount');cRange(d,P,'pnStrip',1,30,.5,'Tear line');
+    cRange(d,P,'pnAcc',0,1,.01,'Accent tiles');cRange(d,P,'pnInv',0,1,.01,'Inverted tiles');cRange(d,P,'pnZoom',0,1,.01,'Zoomed tiles');cRange(d,P,'pnSeed',1,999,1,'Tile seed')}
+  if(P.arr==='trail'){cRange(d,P,'trN',6,260,1,'Slabs');cRange(d,P,'trJit',0,1.5,.01,'Messy');cRange(d,P,'trSz',.4,2.5,.01,'Letter size');cRange(d,P,'trBend',0,1.5,.01,'Bend');cRange(d,P,'trWave',.2,4,.01,'Curves');
+    cRange(d,P,'trGap',0,1.6,.01,'Letter gap');cRange(d,P,'trGrow',-.8,1.5,.01,'Grow down');cRange(d,P,'trLean',0,1.5,.01,'Follow the bend');cRange(d,P,'trFlow',-4,4,1,'Color flow');cRange(d,P,'trSeed',1,999,1,'Path seed')}
   if(P.arr==='brick'){cRange(d,P,'bkCols',1,30,1,'Columns');cRange(d,P,'bkRot',0,1,.01,'Turned');cRange(d,P,'bkCrowd',0,1,.01,'Crowd at bottom')}
   if(P.arr==='fan'){cRange(d,P,'fanS',0,30,.1,'Fan spread');cRange(d,P,'fanB',-40,40,.1,'Tilt');cRange(d,P,'fanP',0,4,.01,'Perspective');cSel(d,P,'fanPv',[[0,'Grows to the right'],[1,'Grows to the left']],'Bands')}
   d.append(el('div',{className:'hint',textContent:'Fill stretches every line to the full width and the lines to the full height. Repeat and Rings run the title over and over; Scroll / Turn moves them by whole repeats per loop.'}));
@@ -1259,7 +1378,8 @@ function buildUI(){
   if(P.box!=='none'){cRange(d,P,'boff',1,4,1,'Letter color shift');cRange(d,P,'bpad',0,.5,.01,'Box padding');cChk(d,P,'bgrad','Gradient boxes')}
   cRange(d,P,'crop',0,1.5,.01,'Crop in cell',buildUI);if(P.crop>0)cRange(d,P,'cropR',0,1,.01,'Turn / mirror');
   cRange(d,P,'ext',0,4,.01,'Extrude',buildUI);
-  if(P.ext>0){cRange(d,P,'extA',0,360,1,'Extrude angle');cSel(d,P,'extM',EXTM,'Extrude color',buildUI);if(P.extM==='stripes')cRange(d,P,'extN',1,16,1,'Stripes')}
+  if(P.ext>0){cRange(d,P,'extA',0,360,1,'Extrude angle');cSel(d,P,'extM',EXTM,'Extrude color',buildUI);if(P.extM==='stripes')cRange(d,P,'extN',1,16,1,'Stripes');if(P.extM==='slabs'){cRange(d,P,'extN',2,30,1,'Slabs');cRange(d,P,'extB',-300,300,1,'Bend')}}
+  cRange(d,P,'trk',0,40,1,'Tracking marks',buildUI);if(P.trk>0)cRange(d,P,'trkJ',1,24,1,'Marks jumps')
   cRange(d,P,'dood',0,40,1,'Symbols',buildUI);if(P.dood>0){cText(d,P,'syms','Symbol set');cRange(d,P,'doodW',.1,3,.01,'Symbol size')}
   cRange(d,P,'ol',0,8,.1,'Outline');
   cRange(d,P,'fa',.2,1,.01,'Opacity');
@@ -1290,12 +1410,13 @@ function buildUI(){
   cRange(d,P,'grain',0,1,.01,'Grain');
 
   d=sec('col','Color',{dice:()=>randColors()});
-  cSel(d,{v:''},'v',[['','— palette —'],...PALETTES.map((p,i)=>[i,p[0]])],'Palette',()=>{});
-  d.lastChild.querySelector('select').onchange=e=>{const i=e.target.value;if(i==='')return;rollAll(()=>{setPalette(PALETTES[+i]);});changed();buildUI()};
+  const PLS=[...INKS.map(q=>[q[0],q[1],q[1].slice(1).find(c=>cRatio(c,q[1][0])>=3.5),q[1][2]]),...PALETTES.map(q=>['Ref · '+q[0],...q.slice(1)])];
+  cSel(d,{v:''},'v',[['','— palette —'],...PLS.map((p,i)=>[i,p[0]])],'Palette',()=>{});
+  d.lastChild.querySelector('select').onchange=e=>{const i=e.target.value;if(i==='')return;rollAll(()=>{setPalette(PLS[+i]);});changed();buildUI()};
   const ik=el('div',{className:'inks'});P.pal.forEach((c,i)=>{const x=el('input',{type:'color',value:c});if(i>=P.nCol)x.classList.add('dim');x.oninput=()=>{P.pal[i]=x.value;changed()};ik.append(x)});rowEl(d,'Colors',ik);
   cRange(d,P,'nCol',2,6,1,'Count',()=>{[...ik.children].forEach((x,i)=>x.classList.toggle('dim',i>=P.nCol))});
   cColor(d,P,'txt','Text');cColor(d,P,'acc','Accent');
-  d.append(el('div',{className:'hint',textContent:'Color 1 is the ground. Accent colours the ghost and the echo tint. Random always makes a new palette; the list above is only a manual starting point.'}));
+  d.append(el('div',{className:'hint',textContent:'Color 1 is the ground. Accent colours the ghost and the echo tint. Random picks one of the hand-picked sets and shuffles the roles of its inks; “Ref” palettes are for picking by hand.'}));
 
   d=sec('exp','Export');
   cSel(d,P,'fmt',Object.keys(FORMATS),'Format',updLabels);
