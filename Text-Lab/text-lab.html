@@ -1105,6 +1105,7 @@ function setInks(pl,swap){lastInks=[...lastInks,pl[0]].slice(-10);
   P.pal=[0,1,2,3,4,5].map(i=>c[i%m]);P.nCol=Math.max(2,m);P.txt=ink[0];P.acc=ink[ink.length>1?1:0];
   P.cfix=true;if(P.ecol!==-1&&cRatio(edgeColor(),g)<3.5)P.ecol=-1;
 }
+let WILD=.25; /* share of free posters */
 function randAll(){randFont();randArrange();randSculpt();randFill();randBreaks();randFinish();randEdge();randColors();
   /* a set of inks should show: most posters use more than one */
   if(P.nCol>3&&P.fmode==='mono'&&R()<.6)P.fmode=wpick({word:1.3,line:1.3,letter:.8});
@@ -1113,6 +1114,9 @@ function randAll(){randFont();randArrange();randSculpt();randFill();randBreaks()
   if(P.box!=='none'&&P.nCol<3)P.box='none';
   /* RGB split reads on dark grounds; on a light ground it uses the subtle variant */
   if(P.rgb&&lum(hex2rgb(P.pal[0]))>.5)P.rgb=+(P.rgb*.6).toFixed(4);
+  /* the user asked for it (2026-12-25): every fourth poster skips all the clean-up rules below, so any effects may meet on
+     any arrangement. Only colour contrast (above) and no swaying letters in tiles / slab stacks still hold */
+  if(R()<WILD){if(P.arr==='panels'||P.arr==='trail')P.smo='none';return}
   /* clean randomness: two breaks share one budget, and a broken title keeps its letters steady */
   /* complexity budget: a poster carries one or two strong ideas, not all of them at once */
   const strong=[P.ls,P.crop>0,P.ext>1,['axis','fan','tumble','rings','column','brick','panels','trail'].includes(P.arr),P.flat>0,P.smear>0,P.dood>0,P.box!=='none'].filter(Boolean).length;
