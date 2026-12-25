@@ -611,7 +611,7 @@ const phSaved=id=>SV.some(v=>v.P&&v.P.photo===id);
 async function loadLib(){let all=[];try{all=await idbReq('readonly',s=>s.getAll())}catch(e){}
   LIB=PH_KEEP?all.filter(q=>q.id===P.photo):[];
   for(const q of all)if(!LIB.includes(q)&&!phSaved(q.id))try{await idbReq('readwrite',s=>s.delete(q.id))}catch(e){}
-  if(!DEMOS[P.photo]&&!LIB.length){const same=svBase&&JSON.stringify(svSnap())===svBase;P.photo='donut';P.bg='flat';if(same)svBase=JSON.stringify(svSnap());changed()}
+  if(!DEMOS[P.photo]&&!LIB.length){const same=svBase&&JSON.stringify(svSnap())===svBase;P.photo='donut';P.bg='flat';wallMark();if(same)svBase=JSON.stringify(svSnap());changed()}
   photoFor(P.photo);buildUI();dirty=true}
 /* a new upload replaces the photos loaded before: old ones leave the library (and IndexedDB) so they never mix back in */
 async function dropPhotos(old){for(const it of old){if(!phSaved(it.id))try{await idbReq('readwrite',s=>s.delete(it.id))}catch(e){}
@@ -1027,7 +1027,7 @@ function randAll(){
 const panel=$('#panel');
 const openS=new Set(); /* every group starts collapsed; open state is kept only while the page is open */
 const DICE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r=".9" fill="currentColor"/><circle cx="15.5" cy="8.5" r=".9" fill="currentColor"/><circle cx="12" cy="12" r=".9" fill="currentColor"/><circle cx="8.5" cy="15.5" r=".9" fill="currentColor"/><circle cx="15.5" cy="15.5" r=".9" fill="currentColor"/></svg>';
-function changed(){dirty=true;saveSoon()}
+function changed(){wallSync();dirty=true;saveSoon()}
 function el(t,props={}){return Object.assign(document.createElement(t),props)}
 function sec(id,title,{dice,on,tag}={}){
   const d=el('details');d.open=openS.has(id);
@@ -1038,7 +1038,7 @@ function sec(id,title,{dice,on,tag}={}){
     hc.addEventListener('input',()=>{o[k]=hc.checked;d.classList.toggle('off',!hc.checked);changed()});
     s.append(hc);d.classList.toggle('off',!o[k])}
   if(dice){const b=el('button',{type:'button',className:'dice',title:'Randomize this group',innerHTML:DICE_SVG});
-    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();dice();changed();buildUI()});s.append(b)}
+    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();id==='wall'?dice():rollAll(dice);changed();buildUI()});s.append(b)}
   d.append(s);panel.append(d);return d;
 }
 function rowEl(d,label,ctl,v){const r=el('div',{className:'row'+(v?'':' wide')});r.append(el('label',{textContent:label}),ctl);if(v)r.append(v);d.append(r);return r}
@@ -1190,7 +1190,7 @@ function buildUI(){
     cSel(d,P,'wallMode',[['mix','Random designs + presets'],['series','Series — presets'],['repeat','Repeat'],['phases','Loop phases']],'Show');
     cRange(d,P,'wallPeople',0,8,1,'People, max');
     cChk(d,P,'wallTex','Concrete texture');
-    d.append(el('div',{className:'hint',textContent:'Random designs: the current poster hangs in the middle, the others are random designs with neighbouring text presets. The dice reshuffles designs and people (a random number up to the max). Scrub the timeline to pick the frame. Click a neighbouring poster to make it the current one (with your text). PNG exports the wall.'}))}
+    d.append(el('div',{className:'hint',textContent:'Random designs: the current poster hangs in the middle, the others are random designs with neighbouring text presets. The dice reshuffles designs and people (a random number up to the max). Keys and dice roll their part anew on every banner; a slider or a menu sets the same value on all of them. Scrub the timeline to pick the frame. Click a neighbouring poster to make it the current one (with your text). PNG exports the wall.'}))}
   savedSection();audioSection();
   d=sec('text','Copy',{on:[P,'tshow']});
   const sl=el('select');sl.append(el('option',{value:-1,textContent:P.custom?'Custom — your text':'Custom — type your own'}));
@@ -1597,6 +1597,32 @@ function renderWall(ph,scale=1){
 }
 /* ---------- click a neighbouring banner on the wall: it becomes the current poster, with the user's text ---------- */
 let wallRects=[];
+/* ---- changes on the wall reach every banner (Random designs mode; the other modes are drawn from P anyway) ----
+   a randomizer (key, button or group dice) rolls that part anew on each banner; a control sets the same value on all of them */
+let wallBase=null; /* P as the neighbours last saw it */
+function wallMark(){wallBase=P.wall?JSON.parse(JSON.stringify(P)):null}
+const wallMix=()=>P.wall&&P.wallMode==='mix'&&!!wallSet;
+function onNeighbours(fn){
+  const orig=P,m=Math.floor(clamp(P.wallN|0,1,8)/2),L=PRESETS.length;
+  try{for(let k=1;k<wallSet.length;k++){
+    P=Object.assign(JSON.parse(JSON.stringify(orig)),JSON.parse(JSON.stringify(wallSet[k])));
+    const pr=PRESETS[(((orig.preset|0)+(k<=m?k-1:k)-m)%L+L)%L];P.title=pr.title;P.desc=pr.desc; /* the text it hangs with: the readability rules look at it */
+    fn();WALL_KEEP.forEach(x=>delete P[x]);wallSet[k]=P}}
+  finally{P=orig}
+}
+function rollAll(f){if(wallMix())onNeighbours(f);f();wallMark()} /* the current poster last, so the toast is about it */
+function wallSync(){
+  if(!wallMix()||!wallBase){wallMark();return}
+  const base=wallBase,now=JSON.parse(JSON.stringify(P)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  const keys=Object.keys(now).filter(k=>k!=='seed'&&!WALL_KEEP.includes(k)&&!same(base[k],now[k])
+    &&!((k==='rfont'||k==='rax')&&USERF[now.rfont])); /* a loaded font stays on the middle poster only */
+  wallMark();if(!keys.length)return;
+  const put=(a,b,d)=>{for(const k in b){if(same(a&&a[k],b[k]))continue;
+    if(b[k]&&typeof b[k]==='object'&&d[k]&&typeof d[k]==='object')put(a&&a[k],b[k],d[k]);else d[k]=JSON.parse(JSON.stringify(b[k]))}};
+  const newPal=keys.includes('pal')&&now.pal.filter((c,i)=>c!==base.pal[i]).length>1; /* a whole palette, not one swatch */
+  onNeighbours(()=>{keys.forEach(k=>put({[k]:base[k]},{[k]:now[k]},P));
+    if(newPal){['pal','nCol','txt','acc'].forEach(k=>P[k]=JSON.parse(JSON.stringify(now[k])));fixText()}});
+}
 function adoptBanner(i){
   const n=wallRects.length,m=Math.floor(n/2);
   if(P.wallMode!=='mix'||!wallSet||i===m)return;
@@ -1614,13 +1640,13 @@ function wallHit(e){const r=wcv.getBoundingClientRect(),x=(e.clientX-r.left)*wcv
   return wallRects.findIndex(b=>x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3])}
 wcv.onmousemove=e=>{const i=wallHit(e);wcv.style.cursor=(P.wallMode==='mix'&&i>=0&&i!==Math.floor(wallRects.length/2))?'pointer':'default'};
 wcv.onclick=e=>{const i=wallHit(e);if(i<0)return;if(P.wallMode!=='mix'){toast('Clicking a banner works in Random designs mode');return}adoptBanner(i)};
-function setWall(v){P.wall=v;$('#app').classList.toggle('wallon',v);$('#bWall').classList.toggle('on',v);$('#cWall').checked=v;$('#bMp4').disabled=v||AU.live;if(v)openS.add('wall');dirty=true}
+function setWall(v){P.wall=v;$('#app').classList.toggle('wallon',v);$('#bWall').classList.toggle('on',v);$('#cWall').checked=v;$('#bMp4').disabled=v||AU.live;if(v)openS.add('wall');wallMark();dirty=true}
 async function exportPNG(){
   if(exporting)return;
-  if(P.wall){exporting=true;try{renderWall(phase(),2);const b=await new Promise(r=>wcv.toBlob(r,'image/png'));dl(b,`dots-lab-wall-${P.seed}-${wcv.width}x${wcv.height}.png`)}
+  if(P.wall){exporting=true;try{renderWall(phase(),2);const b=await new Promise(r=>wcv.toBlob(r,'image/png'));dl(b,`ascii-lab-wall-${P.seed}-${wcv.width}x${wcv.height}.png`)}
     catch(e){alert('PNG error: '+(e&&e.message||e))}finally{exporting=false;renderWall(phase());dirty=true}return}exporting=true;const btn=$('#bPng'),ph=phase();
   try{renderK=P.pngScale;ensureSize();if(needsWarm())await warm(ph,30,btn,'PNG');render(ph,1/30);
-    const b=await new Promise(r=>cv.toBlob(r,'image/png'));dl(b,`dots-lab-${P.seed}-${RW}x${RH}.png`)}
+    const b=await new Promise(r=>cv.toBlob(r,'image/png'));dl(b,`ascii-lab-${P.seed}-${RW}x${RH}.png`)}
   catch(e){alert('PNG error: '+(e&&e.message||e))}
   finally{renderK=null;exporting=false;ensureSize();dirty=true;updLabels()}
 }
@@ -1647,14 +1673,14 @@ async function exportMP4(){if(AU.live){toast('MP4 is off while audio is on');ret
       if(i%4===0){btn.textContent=`MP4 ${Math.round(i/N*100)}%`;await tick()}
     }
     await enc.flush();if(err)throw err;muxer.finalize();
-    dl(new Blob([muxer.target.buffer],{type:'video/mp4'}),`dots-lab-${P.seed}-${w}x${h}.mp4`);
+    dl(new Blob([muxer.target.buffer],{type:'video/mp4'}),`ascii-lab-${P.seed}-${w}x${h}.mp4`);
   }catch(e){alert('MP4 error: '+(e&&e.message||e))}
   finally{renderK=null;exporting=false;ensureSize();dirty=true;btn.textContent='MP4'}
 }
 
 /* ================= wiring ================= */
-const act=f=>()=>{f();changed();buildUI()};
-const doAll=act(()=>{randAll();if(P.wall)makeWallSet();toast(P.recipe+' · '+P.tstyle)}), /* on the wall Random also reshuffles the other banners and the people */
+const act=f=>()=>{rollAll(f);changed();buildUI()};
+const doAll=()=>{randAll();if(P.wall)makeWallSet();toast(P.recipe+' · '+P.tstyle);wallMark();changed();buildUI()}, /* on the wall Random also reshuffles the other banners and the people */
   doAsc=act(()=>{randAsc();fixText();toast(P.asc.filter(L=>L.on).map(L=>CHARSETS[L.set][0]).join(' + '))}),doSrc=act(randSource),doTxt=act(()=>{randText();fixText();toast(P.tstyle)}),
   doLay=act(()=>{randLayout();fixText();toast(TLAYS[P.tlay]+' · '+Math.round(P.gcols)+' columns')}),doBg=act(()=>{randBg();if(!userPic())toast('Load a photo to use it as the ground')}),doCol=act(()=>{randColors();fixText()});
 $('#bAll').onclick=doAll;$('#bAsc').onclick=doAsc;$('#bSrc').onclick=doSrc;$('#bTxt').onclick=doTxt;$('#bLay').onclick=doLay;$('#bBg').onclick=doBg;$('#bCol').onclick=doCol;
