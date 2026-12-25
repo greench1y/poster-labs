@@ -222,7 +222,7 @@ const DEF={fmt:'4:5',q:.75,xk:1,fps:30,mq:.2,seed:1,
   cam:{tilt:10,yaw:0,fov:30,drift:0},
   mot:{spp:2.4,sw:.65,swv:2,ease:'smooth',mb:6,shut:1},
   sty:{rad:0,frame:0,fcol:'#ffffff',sh:0,soft:.5,refl:0,side:.35,fog:.15,gloss:0},
-  lens:{dist:0,rgb:0,start:.5,side:'corners'},
+  lens:{on:false,dist:.85,rgb:.8,start:.6,side:'corners'},
   bg:{type:'solid',c1:'#141416',c2:'#0b0b0c',blur:.6,dim:.25,grain:.05},
   slide:{fit:'fit',margin:.08,cover:'mp4'}};
 for(const m in MODES)DEF.mp[m]=modeDefs(m);
@@ -234,6 +234,7 @@ try{const s=JSON.parse(localStorage.getItem(LSKEY)||'null');if(s&&typeof s==='ob
   for(const m in MODES)P.mp[m]=Object.assign(modeDefs(m),(s.mp||{})[m]||{});
   if(!FORMATS[P.fmt])P.fmt=DEF.fmt;if(!MODES[P.mode])P.mode=DEF.mode;if(!EASE[P.mot.ease])P.mot.ease='smooth';
   P.bg.type='solid';if(!LENS_SIDES.some(e=>e[0]===P.lens.side))P.lens.side='corners';
+  if(s.lens&&s.lens.on===undefined){P.lens.on=P.lens.dist+P.lens.rgb>0;if(!P.lens.on)Object.assign(P.lens,{dist:.85,rgb:.8,start:.6})} /* older saves had no checkbox: 0 meant off */
   P.sty.rad=0;P.sty.gloss=0;P.sty.sh=0;if(!(P.mot.sw>0)||P.mot.swv!==2){P.mot.sw=Math.max(P.mot.sw||0,.65);P.mot.spp=Math.max(P.mot.spp,2.4);P.mot.swv=2} /* 2026-12-18: transitions a bit slower, once */
   if(!['fit','fill','original'].includes(P.slide.fit))P.slide.fit='fit';if(!['mp4','png','both'].includes(P.slide.cover))P.slide.cover='mp4';
 }}catch(e){P=deep(DEF)}
@@ -657,7 +658,7 @@ function render(ph){ensureSize();const S=SLIDE!=null?1:Math.max(MODES[P.mode].le
       gl.useProgram(PT.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,FB.res.t);gl.uniform1i(PT.U.uT,0);drawFull()}
     src=FB.acc.t}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,RW,RH);gl.disable(gl.BLEND);gl.useProgram(PF.p);
-  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src);gl.uniform1i(PF.U.uT,0);gl.uniform1f(PF.U.uGrain,P.bg.grain);if(SLIDE!=null)gl.uniform3f(PF.U.uLens,0,0,.5);else gl.uniform3f(PF.U.uLens,P.lens.dist,P.lens.rgb,P.lens.start);gl.uniform1i(PF.U.uSide,Math.max(0,LENS_SIDES.findIndex(e=>e[0]===P.lens.side)));
+  gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,src);gl.uniform1i(PF.U.uT,0);gl.uniform1f(PF.U.uGrain,P.bg.grain);if(SLIDE!=null||!P.lens.on)gl.uniform3f(PF.U.uLens,0,0,.5);else gl.uniform3f(PF.U.uLens,P.lens.dist,P.lens.rgb,P.lens.start);gl.uniform1i(PF.U.uSide,Math.max(0,LENS_SIDES.findIndex(e=>e[0]===P.lens.side)));
   gl.uniform1f(PF.U.uSeed,(frameNo++%97)*.37);gl.uniform1f(PF.U.uAsp,RW/RH);gl.uniform2f(PF.U.uRes,RW,RH);drawFull()}
 
 /* ================= randomizers (free, no recipes) ================= */
@@ -672,8 +673,8 @@ function randStyle(){const S=P.sty;S.rad=0;S.frame=Math.random()<.25?+rnd(.015,.
   S.fog=+rnd(0,.4).toFixed(2);S.gloss=0}
 function randBg(){const B=P.bg;B.type='solid';const pl=pick(PALS);B.c1=pl[0];B.c2=pl[1];
   B.blur=+rnd(.4,1).toFixed(2);B.dim=+rnd(.1,.45).toFixed(2);B.grain=Math.random()<.6?+rnd(.03,.12).toFixed(2):0}
-function randLens(force){const l=P.lens,on=force===true||MODES[P.mode].lens||Math.random()<.3;l.dist=on?+rnd(.35,1).toFixed(2):0;l.rgb=on?+rnd(.4,1).toFixed(2):0;l.start=+rnd(.5,.75).toFixed(2);l.side=pick(LENS_SIDES)[0]}
-const lensFor=()=>{if(MODES[P.mode].lens&&!(P.lens.dist+P.lens.rgb))Object.assign(P.lens,{dist:.85,rgb:.8,start:.6})}; /* these layouts are made for the lens */
+function randLens(force){const l=P.lens,on=force===true||MODES[P.mode].lens||Math.random()<.3;l.on=on;l.dist=+rnd(.35,1).toFixed(2);l.rgb=+rnd(.4,1).toFixed(2);l.start=+rnd(.5,.75).toFixed(2);l.side=pick(LENS_SIDES)[0]}
+const lensFor=()=>{if(MODES[P.mode].lens){P.lens.on=true;if(!(P.lens.dist+P.lens.rgb))Object.assign(P.lens,{dist:.85,rgb:.8,start:.6})}}; /* these layouts are made for the lens */
 function randAll(){randLayout();randMotion();randStyle();randBg();randLens()}
 
 /* ================= UI ================= */
@@ -749,7 +750,7 @@ function buildUI(){const sy=panel.scrollTop;panel.querySelectorAll('details').fo
   cRange(d,P.sty,'frame',0,.08,.001,'Frame');if(P.sty.frame>0)cColor(d,P.sty,'fcol','Frame colour');
   
   cRange(d,P.sty,'side',0,1,.01,'Side fade');cRange(d,P.sty,'fog',0,1,.01,'Depth fog');
-  d=sec('lens','Edge lens',{dice:()=>randLens(true),tag:P.lens.dist+P.lens.rgb>0?'on':'off'});
+  d=sec('lens','Edge lens',{dice:()=>randLens(true),on:[P.lens,'on']});
   cSel(d,P.lens,'side',LENS_SIDES,'Edges');cRange(d,P.lens,'dist',0,1,.01,'Distortion');cRange(d,P.lens,'rgb',0,1,.01,'RGB trail');cRange(d,P.lens,'start',.1,1,.01,'Starts from');
   d=sec('bg','Background',{dice:randBg});
   cColor(d,P.bg,'c1','Colour');
