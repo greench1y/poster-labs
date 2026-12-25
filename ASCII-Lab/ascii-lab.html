@@ -1027,7 +1027,7 @@ function randAll(){
 const panel=$('#panel');
 const openS=new Set(); /* every group starts collapsed; open state is kept only while the page is open */
 const DICE_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5"/><circle cx="8.5" cy="8.5" r=".9" fill="currentColor"/><circle cx="15.5" cy="8.5" r=".9" fill="currentColor"/><circle cx="12" cy="12" r=".9" fill="currentColor"/><circle cx="8.5" cy="15.5" r=".9" fill="currentColor"/><circle cx="15.5" cy="15.5" r=".9" fill="currentColor"/></svg>';
-function changed(){wallSync();dirty=true;saveSoon()}
+function changed(){dirty=true;saveSoon()}
 function el(t,props={}){return Object.assign(document.createElement(t),props)}
 function sec(id,title,{dice,on,tag}={}){
   const d=el('details');d.open=openS.has(id);
@@ -1266,7 +1266,7 @@ function buildUI(){
 
   d=sec('col','Color',{dice:()=>{randColors();fixText()}});
   cSel(d,{v:''},'v',[['','— palette —'],...PALETTES.map((p,i)=>[i,p[0]])],'Palette',()=>{});
-  d.lastChild.querySelector('select').onchange=e=>{const i=e.target.value;if(i==='')return;setPalette(PALETTES[+i]);changed();buildUI()};
+  d.lastChild.querySelector('select').onchange=e=>{const i=e.target.value;if(i==='')return;rollAll(()=>{setPalette(PALETTES[+i]);});changed();buildUI()};
   const ik=el('div',{className:'inks'});P.pal.forEach((c,i)=>{const x=el('input',{type:'color',value:c});if(i>=P.nCol)x.classList.add('dim');x.oninput=()=>{P.pal[i]=x.value;changed()};ik.append(x)});rowEl(d,'Colors',ik);
   cRange(d,P,'nCol',2,8,1,'Count',()=>{[...ik.children].forEach((x,i)=>x.classList.toggle('dim',i>=P.nCol));fixInks()});
   cColor(d,P,'txt','Text');cColor(d,P,'acc','Accent');
@@ -1559,6 +1559,7 @@ function makeCrowd(){
   ppl.sort((a,b)=>a.d-b.d);wallCrowd={mx,ppl};
 }
 function renderWall(ph,scale=1){
+  wallSync();
   wallRects=[];
   const W=2000*scale,H=1125*scale;if(wcv.width!==W){wcv.width=W;wcv.height=H}
   const c=wctx,n=clamp(P.wallN|0,1,8),[b0w,b0h]=baseSize(),a=b0w/b0h,gapF=.035;
@@ -1597,8 +1598,9 @@ function renderWall(ph,scale=1){
 }
 /* ---------- click a neighbouring banner on the wall: it becomes the current poster, with the user's text ---------- */
 let wallRects=[];
-/* ---- changes on the wall reach every banner (Random designs mode; the other modes are drawn from P anyway) ----
-   a randomizer (key, button or group dice) rolls that part anew on each banner; a control sets the same value on all of them */
+/* wall sync:begin — changes on the wall reach every banner (Random designs mode; the other modes are drawn from P anyway).
+   A randomizer (key, button, group dice, palette menu) runs on each banner separately; a control sets the same value on all of them.
+   Needs: P, wallSet, WALL_KEEP, PRESETS, clamp, USERF, wallGuard (made by port-wall-sync.py from makeWallSet). */
 let wallBase=null; /* P as the neighbours last saw it */
 function wallMark(){wallBase=P.wall?JSON.parse(JSON.stringify(P)):null}
 const wallMix=()=>P.wall&&P.wallMode==='mix'&&!!wallSet;
@@ -1606,23 +1608,39 @@ function onNeighbours(fn){
   const orig=P,m=Math.floor(clamp(P.wallN|0,1,8)/2),L=PRESETS.length;
   try{for(let k=1;k<wallSet.length;k++){
     P=Object.assign(JSON.parse(JSON.stringify(orig)),JSON.parse(JSON.stringify(wallSet[k])));
-    const pr=PRESETS[(((orig.preset|0)+(k<=m?k-1:k)-m)%L+L)%L];P.title=pr.title;P.desc=pr.desc; /* the text it hangs with: the readability rules look at it */
+    const pr=PRESETS[(((orig.preset|0)+(k<=m?k-1:k)-m)%L+L)%L]; /* the text it hangs with: the readability rules look at it */
+    if(typeof setTxt==='function')setTxt(pr);else{P.title=pr.title;P.desc=pr.desc}
     fn();WALL_KEEP.forEach(x=>delete P[x]);wallSet[k]=P}}
   finally{P=orig}
 }
-function rollAll(f){if(wallMix())onNeighbours(f);f();wallMark()} /* the current poster last, so the toast is about it */
+/* the current poster goes last, so the toast is about it */
+function rollAll(f){wallSync();if(wallMix())onNeighbours(()=>{f();if(typeof fixText==='function')fixText();wallGuard()});f();wallMark()}
+/* a layer's kind and the settings that only mean something for that kind */
+const WS_KIND=['type','g','t','field','lay','path','fig','struct'],WS_OWN=['p','op','va','mode','str','fp','pool','var'],WS_WITH=['sc','n','axis','D','lt'];
+/* called when the wall is drawn, so a menu and the defaults it loads arrive together */
 function wallSync(){
   if(!wallMix()||!wallBase){wallMark();return}
-  const base=wallBase,now=JSON.parse(JSON.stringify(P)),same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-  const keys=Object.keys(now).filter(k=>k!=='seed'&&!WALL_KEEP.includes(k)&&!same(base[k],now[k])
-    &&!((k==='rfont'||k==='rax')&&USERF[now.rfont])); /* a loaded font stays on the middle poster only */
-  wallMark();if(!keys.length)return;
-  const put=(a,b,d)=>{for(const k in b){if(same(a&&a[k],b[k]))continue;
-    if(b[k]&&typeof b[k]==='object'&&d[k]&&typeof d[k]==='object')put(a&&a[k],b[k],d[k]);else d[k]=JSON.parse(JSON.stringify(b[k]))}};
-  const newPal=keys.includes('pal')&&now.pal.filter((c,i)=>c!==base.pal[i]).length>1; /* a whole palette, not one swatch */
-  onNeighbours(()=>{keys.forEach(k=>put({[k]:base[k]},{[k]:now[k]},P));
-    if(newPal){['pal','nCol','txt','acc'].forEach(k=>P[k]=JSON.parse(JSON.stringify(now[k])));fixText()}});
+  const base=wallBase,now=JSON.parse(JSON.stringify(P)),cp=x=>x===undefined?x:JSON.parse(JSON.stringify(x)),
+    same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),obj=x=>x&&typeof x==='object',skip=new Set(['seed',...WALL_KEEP]);
+  /* a loaded font stays on the middle poster only */
+  (typeof WALL_FONTS==='function'?WALL_FONTS():[['rfont',0,'rax']]).forEach(([fk,,ax])=>{if(USERF[now[fk]]){skip.add(fk);skip.add(ax)}});
+  wallMark();
+  const keys=Object.keys(now).filter(k=>!skip.has(k)&&!same(base[k],now[k]));if(!keys.length)return;
+  const put=(a,b,d,ks)=>{
+    const kind=WS_KIND.find(k=>k in b&&['p','fp','pool','var'].some(o=>o in b)),turned=kind&&!same(a[kind],b[kind]);
+    if(turned)[kind,...WS_OWN,...WS_WITH].forEach(k=>{if(k in b)d[k]=cp(b[k])});
+    ks.forEach(k=>{if(same(a[k],b[k]))return;
+      if(kind&&WS_OWN.includes(k)&&!same(b[kind],d[kind]))return; /* another kind of layer: this setting means something else there */
+      if(obj(b[k])&&obj(d[k])&&obj(a[k])&&!(Array.isArray(b[k])&&b[k].length!==a[k].length))put(a[k],b[k],d[k],Object.keys(b[k]));
+      else d[k]=cp(b[k])})};
+  onNeighbours(()=>{put(base,now,P,keys);if(typeof fixInks==='function')fixInks()});
 }
+/* wall sync:end */
+/* a static banner must stay readable: the same checks makeWallSet does */
+function wallGuard(){
+  if(P.rmo==='reveal')P.rmo='none'; /* a static banner must show its text: Line reveal is empty at the start of the loop */
+}
+/* wall guard:end */
 function adoptBanner(i){
   const n=wallRects.length,m=Math.floor(n/2);
   if(P.wallMode!=='mix'||!wallSet||i===m)return;
@@ -1679,8 +1697,8 @@ async function exportMP4(){if(AU.live){toast('MP4 is off while audio is on');ret
 }
 
 /* ================= wiring ================= */
-const act=f=>()=>{rollAll(f);changed();buildUI()};
-const doAll=()=>{randAll();if(P.wall)makeWallSet();toast(P.recipe+' · '+P.tstyle);wallMark();changed();buildUI()}, /* on the wall Random also reshuffles the other banners and the people */
+const act=f=>()=>{rollAll(f);changed();buildUI()},actAll=f=>()=>{f();wallMark();changed();buildUI()}; /* actAll: Random makes the neighbours anew itself */
+const doAll=actAll(()=>{randAll();if(P.wall)makeWallSet();toast(P.recipe+' · '+P.tstyle)}), /* on the wall Random also reshuffles the other banners and the people */
   doAsc=act(()=>{randAsc();fixText();toast(P.asc.filter(L=>L.on).map(L=>CHARSETS[L.set][0]).join(' + '))}),doSrc=act(randSource),doTxt=act(()=>{randText();fixText();toast(P.tstyle)}),
   doLay=act(()=>{randLayout();fixText();toast(TLAYS[P.tlay]+' · '+Math.round(P.gcols)+' columns')}),doBg=act(()=>{randBg();if(!userPic())toast('Load a photo to use it as the ground')}),doCol=act(()=>{randColors();fixText()});
 $('#bAll').onclick=doAll;$('#bAsc').onclick=doAsc;$('#bSrc').onclick=doSrc;$('#bTxt').onclick=doTxt;$('#bLay').onclick=doLay;$('#bBg').onclick=doBg;$('#bCol').onclick=doCol;

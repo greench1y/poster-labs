@@ -1162,7 +1162,7 @@ function sec(id,title,{dice,on,tag}={}){
     hc.addEventListener('input',()=>{o[k]=hc.checked;d.classList.toggle('off',!hc.checked);changed()});
     s.append(hc);d.classList.toggle('off',!o[k])}
   if(dice){const b=el('button',{type:'button',className:'dice',title:'Randomize this group',innerHTML:DICE_SVG});
-    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();dice();changed();buildUI()});s.append(b)}
+    b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();id==='wall'?dice():rollAll(dice);changed();buildUI()});s.append(b)}
   d.append(s);panel.append(d);return d;
 }
 function rowEl(d,label,ctl,v){const r=el('div',{className:'row'+(v?'':' wide')});r.append(el('label',{textContent:label}),ctl);if(v)r.append(v);d.append(r);return r}
@@ -1314,7 +1314,7 @@ function buildUI(){
     cSel(d,P,'wallMode',[['mix','Random designs + presets'],['series','Series — presets'],['repeat','Repeat'],['phases','Loop phases']],'Show');
     cRange(d,P,'wallPeople',0,8,1,'People, max');
     cChk(d,P,'wallTex','Concrete texture');
-    d.append(el('div',{className:'hint',textContent:'Random designs: the current poster hangs in the middle, the others are random designs with neighbouring text presets. Random and the dice reshuffle designs, people and the wall. Scrub the timeline to pick the frame. Click a neighbouring poster to make it the current one (with your text). PNG exports the wall.'}))}
+    d.append(el('div',{className:'hint',textContent:'Random designs: the current poster hangs in the middle, the others are random designs with neighbouring text presets. Random and the dice reshuffle designs, people and the wall. Keys and dice roll their part anew on every banner; a slider or a menu sets the same value on all of them. Scrub the timeline to pick the frame. Click a neighbouring poster to make it the current one (with your text). PNG exports the wall.'}))}
   savedSection();audioSection();
   d=sec('text','Copy',{on:[P,'tshow']});
   /* text presets; Custom = your own text, saved on every edit and never overwritten by a sample */
@@ -1429,9 +1429,9 @@ function buildUI(){
 
   d=sec('col','Color',{dice:randColors});
   cSel(d,{v:''},'v',[['','— palette —'],...PALETTES.map((p,i)=>[i,p[0]])],'Palette',()=>{});
-  d.lastChild.querySelector('select').onchange=e=>{const i=e.target.value;if(i==='')return;setPalette(PALETTES[+i]);changed();buildUI()};
+  d.lastChild.querySelector('select').onchange=e=>{const i=e.target.value;if(i==='')return;rollAll(()=>{setPalette(PALETTES[+i]);});changed();buildUI()};
   cSel(d,{v:''},'v',[['','— paper stock —'],...Object.keys(PAPERS).map(k=>[k,k])],'Paper stock',()=>{});
-  d.lastChild.querySelector('select').onchange=e=>{const k=e.target.value;if(!k)return;P.paper=PAPERS[k];fitInks();changed();buildUI()};
+  d.lastChild.querySelector('select').onchange=e=>{const k=e.target.value;if(!k)return;rollAll(()=>{P.paper=PAPERS[k];fitInks()});changed();buildUI()};
   cColor(d,P,'paper','Paper');
   const ik=el('div',{className:'inks'});P.inks.forEach((c,i)=>{const x=el('input',{type:'color',value:c});if(i>=P.nInk)x.classList.add('dim');x.oninput=()=>{P.inks[i]=x.value;changed()};ik.append(x)});rowEl(d,'Inks',ik);
   cRange(d,P,'nInk',1,4,1,'Ink count',()=>{[...ik.children].forEach((x,i)=>x.classList.toggle('dim',i>=P.nInk))});
@@ -1713,6 +1713,7 @@ function makeCrowd(){
   ppl.sort((a,b)=>a.d-b.d);wallCrowd={mx,ppl};
 }
 function renderWall(ph,scale=1){
+  wallSync();
   wallRects=[];
   const W=2000*scale,H=1125*scale;if(wcv.width!==W){wcv.width=W;wcv.height=H}
   const c=wctx,n=clamp(P.wallN|0,1,8),[b0w,b0h]=baseSize(),a=b0w/b0h,gapF=.035;
@@ -1752,6 +1753,49 @@ function renderWall(ph,scale=1){
 }
 /* ---------- click a neighbouring banner on the wall: it becomes the current poster, with the user's text ---------- */
 let wallRects=[];
+/* wall sync:begin — changes on the wall reach every banner (Random designs mode; the other modes are drawn from P anyway).
+   A randomizer (key, button, group dice, palette menu) runs on each banner separately; a control sets the same value on all of them.
+   Needs: P, wallSet, WALL_KEEP, PRESETS, clamp, USERF, wallGuard (made by port-wall-sync.py from makeWallSet). */
+let wallBase=null; /* P as the neighbours last saw it */
+function wallMark(){wallBase=P.wall?JSON.parse(JSON.stringify(P)):null}
+const wallMix=()=>P.wall&&P.wallMode==='mix'&&!!wallSet;
+function onNeighbours(fn){
+  const orig=P,m=Math.floor(clamp(P.wallN|0,1,8)/2),L=PRESETS.length;
+  try{for(let k=1;k<wallSet.length;k++){
+    P=Object.assign(JSON.parse(JSON.stringify(orig)),JSON.parse(JSON.stringify(wallSet[k])));
+    const pr=PRESETS[(((orig.preset|0)+(k<=m?k-1:k)-m)%L+L)%L]; /* the text it hangs with: the readability rules look at it */
+    if(typeof setTxt==='function')setTxt(pr);else{P.title=pr.title;P.desc=pr.desc}
+    fn();WALL_KEEP.forEach(x=>delete P[x]);wallSet[k]=P}}
+  finally{P=orig}
+}
+/* the current poster goes last, so the toast is about it */
+function rollAll(f){wallSync();if(wallMix())onNeighbours(()=>{f();if(typeof fixText==='function')fixText();wallGuard()});f();wallMark()}
+/* a layer's kind and the settings that only mean something for that kind */
+const WS_KIND=['type','g','t','field','lay','path','fig','struct'],WS_OWN=['p','op','va','mode','str','fp','pool','var'],WS_WITH=['sc','n','axis','D','lt'];
+/* called when the wall is drawn, so a menu and the defaults it loads arrive together */
+function wallSync(){
+  if(!wallMix()||!wallBase){wallMark();return}
+  const base=wallBase,now=JSON.parse(JSON.stringify(P)),cp=x=>x===undefined?x:JSON.parse(JSON.stringify(x)),
+    same=(a,b)=>JSON.stringify(a)===JSON.stringify(b),obj=x=>x&&typeof x==='object',skip=new Set(['seed',...WALL_KEEP]);
+  /* a loaded font stays on the middle poster only */
+  (typeof WALL_FONTS==='function'?WALL_FONTS():[['rfont',0,'rax']]).forEach(([fk,,ax])=>{if(USERF[now[fk]]){skip.add(fk);skip.add(ax)}});
+  wallMark();
+  const keys=Object.keys(now).filter(k=>!skip.has(k)&&!same(base[k],now[k]));if(!keys.length)return;
+  const put=(a,b,d,ks)=>{
+    const kind=WS_KIND.find(k=>k in b&&['p','fp','pool','var'].some(o=>o in b)),turned=kind&&!same(a[kind],b[kind]);
+    if(turned)[kind,...WS_OWN,...WS_WITH].forEach(k=>{if(k in b)d[k]=cp(b[k])});
+    ks.forEach(k=>{if(same(a[k],b[k]))return;
+      if(kind&&WS_OWN.includes(k)&&!same(b[kind],d[kind]))return; /* another kind of layer: this setting means something else there */
+      if(obj(b[k])&&obj(d[k])&&obj(a[k])&&!(Array.isArray(b[k])&&b[k].length!==a[k].length))put(a[k],b[k],d[k],Object.keys(b[k]));
+      else d[k]=cp(b[k])})};
+  onNeighbours(()=>{put(base,now,P,keys);if(typeof fixInks==='function')fixInks()});
+}
+/* wall sync:end */
+/* a static banner must stay readable: the same checks makeWallSet does */
+function wallGuard(){
+  if(P.rmo==='reveal')P.rmo='none'; /* a static banner must show its text: Line reveal is empty at the start of the loop */
+}
+/* wall guard:end */
 function adoptBanner(i){
   const n=wallRects.length,m=Math.floor(n/2);
   if(P.wallMode!=='mix'||!wallSet||i===m)return;
@@ -1769,7 +1813,7 @@ function wallHit(e){const r=wcv.getBoundingClientRect(),x=(e.clientX-r.left)*wcv
   return wallRects.findIndex(b=>x>=b[0]&&x<=b[0]+b[2]&&y>=b[1]&&y<=b[1]+b[3])}
 wcv.onmousemove=e=>{const i=wallHit(e);wcv.style.cursor=(P.wallMode==='mix'&&i>=0&&i!==Math.floor(wallRects.length/2))?'pointer':'default'};
 wcv.onclick=e=>{const i=wallHit(e);if(i<0)return;if(P.wallMode!=='mix'){toast('Clicking a banner works in Random designs mode');return}adoptBanner(i)};
-function setWall(v){P.wall=v;$('#app').classList.toggle('wallon',v);$('#bWall').classList.toggle('on',v);$('#cWall').checked=v;$('#bMp4').disabled=v||AU.live;if(v)openS.add('wall');dirty=true}
+function setWall(v){P.wall=v;$('#app').classList.toggle('wallon',v);$('#bWall').classList.toggle('on',v);$('#cWall').checked=v;$('#bMp4').disabled=v||AU.live;if(v)openS.add('wall');wallMark();dirty=true}
 /* variable-font axes come from the canvas element styles: force a recalc and drop cached fonts before each banner */
 function flushVar(){try{if(typeof applyVariations==='function')applyVariations();
   document.querySelectorAll('canvas').forEach(x=>{if(x.style.fontVariationSettings)getComputedStyle(x).fontVariationSettings});
@@ -1817,8 +1861,8 @@ async function exportMP4(){if(AU.live){toast('MP4 is off while audio is on');ret
 }
 
 /* ================= wiring ================= */
-const act=f=>()=>{f();changed();buildUI()};
-const doAll=act(randAll),doPat=act(()=>{randPatterns();P.recipe='Free mix'}),doFld=act(randField),doWarp=act(()=>{randWarps();if(!P.warps.some(w=>w.on))P.warps[0].on=true}),doTit=act(randTitle),doFin=act(randFinish),doCol=act(randColors);
+const act=f=>()=>{rollAll(f);changed();buildUI()},actAll=f=>()=>{f();wallMark();changed();buildUI()}; /* actAll: Random makes the neighbours anew itself */
+const doAll=actAll(randAll),doPat=act(()=>{randPatterns();P.recipe='Free mix'}),doFld=act(randField),doWarp=act(()=>{randWarps();if(!P.warps.some(w=>w.on))P.warps[0].on=true}),doTit=act(randTitle),doFin=act(randFinish),doCol=act(randColors);
 $('#bAll').onclick=doAll;$('#bPat').onclick=doPat;$('#bFld').onclick=doFld;$('#bWarp').onclick=doWarp;$('#bTit').onclick=doTit;$('#bFin').onclick=doFin;$('#bCol').onclick=doCol;
 $('#bPng').onclick=exportPNG;$('#bMp4').onclick=exportMP4;
 $('#bWall').onclick=()=>{setWall(!P.wall);changed();buildUI()};
