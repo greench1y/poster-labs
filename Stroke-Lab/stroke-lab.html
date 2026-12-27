@@ -180,7 +180,7 @@ const FORMATS={'3:4':[3,4],'4:5':[4,5],'2:3':[2,3],'A-series 1:√2':[1,Math.SQR
 const READ_FONTS={'Inter':'"Inter"','Helvetica':'"Helvetica Neue",Helvetica,Arial,sans-serif','Space Grotesk':'"Space Grotesk"','IBM Plex Sans':'"IBM Plex Sans"','Archivo':'"Archivo"','IBM Plex Mono':'"IBM Plex Mono"','Instrument Serif':'"Instrument Serif"'};
 /* former broken-layer faces now live in the shared title list */
 Object.assign(READ_FONTS,{'Archivo Black':'"Archivo Black"','Anton':'"Anton"','Unbounded':'"Unbounded"','Rubik Mono One':'"Rubik Mono One"','Bricolage':'"Bricolage Grotesque"'});
-const TEMPLATES={giant:'Giant title',cells:'Letter cells',scatter:'Scattered words',columns:'Columns',bigdate:'Big date',corners:'Corners',stagger:'Staggered list',mirror:'Mirrored',vertical:'Vertical title',repeat:'Header + footer',axis:'Axis',bands:'Bands',tracked:'Spaced words',bleed:'Bleed (on its side)',broken:'Broken column',book:'Book cover',lineup:'Line-up',stack:'Stacked + column',spot:'Small center',footnote:'Footnote',program:'Programme',schedule:'Schedule',labels:'Scattered labels',running:'Running line',steps:'Steps',margin:'Margin column',spine:'Side spine',caption:'Centre caption',quad:'Four corners'};
+const TEMPLATES={giant:'Giant title',cells:'Letter cells',scatter:'Scattered words',columns:'Columns',bigdate:'Big date',corners:'Corners',stagger:'Staggered list',mirror:'Mirrored',vertical:'Vertical title',repeat:'Header + footer',axis:'Axis',bands:'Bands',tracked:'Spaced words',bleed:'Bleed (on its side)',broken:'Broken column',book:'Book cover',lineup:'Line-up',stack:'Stacked + column',footnote:'Footnote',program:'Programme',schedule:'Schedule',labels:'Scattered labels',running:'Running line',steps:'Steps',margin:'Margin column',spine:'Side spine',caption:'Centre caption',quad:'Four corners'};
 /* no swaying text (back-and-forth slide, rows bobbing up and down, breathing tracking or grid) and no typing-on (Line reveal): the user finds them irritating. One-way travel and jumps only */
 const RMOTION={none:'None',jump:'Grid jumps',marquee:'Marquee title',step:'Step templates'};
 const BLAYOUT={fill:'Fill page',stack:'Stack',repeat:'Repeat rows',letters:'Letter grid'};
@@ -920,16 +920,6 @@ function tplItems(name,G,T){
     const rx=G.x(cl)+G.g*.5,rw=G.right-rx,cx=rx+rw/2;let y=G.y(0);
     [[T.sub,S*1.1,700],[T.date,Math.min(M*1.3,fit(T.date,700,rw,false)),700],[T.place,S,500],[T.credit,S*.85,400]].forEach(([s0,sz,wt])=>{if(!s0)return;const o=add({k:'sub',s:s0,x:cx,y,sz,wt,al:'center',mw:rw});y=end(o)+S*1.3});
     break}
-  case 'spot':{ /* The most special you: all the copy small in the middle of the sheet */
-    const fw=fitWrap(T.title.replace(/\n/g,' '),tw,S*2.2,span(c*.4),G.H*.25,4),nl=fw.s.split('\n').length;
-    const sd=[T.sub,T.date].filter(Boolean).join('\n'),bh=nl*fw.sz*1.05+(sd?S*.9+S*P.lead*sd.split('\n').length:0);
-    mDctx.font=`${tw} ${fw.sz}px ${DFAM()}`;const bw=Math.max(...fw.s.split('\n').map(l=>mDctx.measureText(l).width+P.tls*fw.sz*l.length),span(c*.3));
-    const fg=contrastOn(P.acc);
-    it.push({k:'disc',s:'',x:G.W/2,y:G.H/2,r:Math.hypot(bw/2,bh/2)*1.12+S,disc:P.acc,sz:0,big:true,al:'left',lh:1,ls:0,rot:0,wt:400});
-    const t=add({k:'title',s:fw.s,x:G.W/2,y:G.H/2-bh/2,sz:fw.sz,wt:tw,lh:1.05,al:'center',col:fg});
-    add({k:'sub',s:sd,x:G.W/2,y:end(t)+S*.9,sz:S,al:'center',mw:span(c*.45),col:fg});
-    add({k:'place',s:[T.place,T.credit].filter(Boolean).join('\n'),x:G.W/2,vb:G.bottom,sz:S*.85,al:'center',mw:span(c*.6)});
-    break}
   /* quiet:begin — small-text layouts, no large type */
   case 'footnote':{ /* everything small in one block at the foot, bottom-left */
     const t1=T.title.replace(/\n/g,' ');let vb=G.bottom;
@@ -1150,13 +1140,12 @@ const TYPE_STYLES=[
  ['Book cover',()=>({tpl:'book',rfont:'Instrument Serif',tw:400,rcase:'upper',tls:t2(rf(.12,.24)),bodyF:'title',stairs:0}),1],
  ['Line-up',()=>({tpl:'lineup',rfont:pick(['Space Grotesk','Inter','Archivo','IBM Plex Sans']),tw:pick([500,700]),rcase:'upper',tls:0,bodyF:'title',stairs:0}),1],
  ['Stacked',()=>({tpl:'stack',rfont:pick(['Anton','Anton','Archivo Black','Bricolage']),tw:900,rcase:'upper',tls:0,bodyF:'inter',stairs:0}),1],
- ['Small center',()=>({tpl:'spot',rmo:'none',rfont:pick(['Inter','Helvetica','Space Grotesk']),tw:700,rcase:'upper',tls:t2(rf(0,.08)),bodyF:'inter',stairs:0}),1],
  ['Quiet',()=>({tpl:pick(['footnote', 'program', 'schedule', 'labels', 'running', 'steps', 'margin', 'spine', 'caption', 'quad']),rmo:'none',rfont:pick(['Inter','Helvetica','Space Grotesk','IBM Plex Sans']),tw:pick([500,700]),rcase:pick(['none','upper']),tls:t2(rf(0,.06)),bodyF:'inter',stairs:0}),3],
 ];
 function applyType(){const bag=TYPE_STYLES.filter(t=>TEMPLATES[t[1]().tpl]).flatMap(t=>Array(t[2]).fill(t)),st=pick(bag),o=st[1]();
   if(USERF[P.rfont]||(o.rfont&&!READ_FONTS[o.rfont]))delete o.rfont;if(o.rfont&&o.rfont!==P.rfont)P.rax={};Object.assign(P,o);P.tstyle=st[0]}
 /* small-title styles need a solid title: with fill None it would vanish. Wraps the lab's own randAll */
-const SMALL_TPL=['tracked','broken','book','lineup','spot','footnote','program','schedule','labels','running','steps','margin','spine','caption','quad'];
+const SMALL_TPL=['tracked','broken','book','lineup','footnote','program','schedule','labels','running','steps','margin','spine','caption','quad'];
 if(typeof randAll==='function'){const ra0=randAll;randAll=function(...a){const r=ra0.apply(this,a);if(P.tfill==='none'&&SMALL_TPL.includes(P.tpl))P.tfill='solid';return r}}
 /* typography:styles:end */
 function randLayout(){

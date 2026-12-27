@@ -1108,16 +1108,6 @@ function tplItems(name,G,T){
     const rx=G.x(cl)+G.g*.5,rw=G.right-rx,cx=rx+rw/2;let y=G.y(0);
     [[T.sub,S*1.1,700],[T.date,Math.min(M*1.3,fit(T.date,700,rw,false)),700],[T.place,S,500],[T.credit,S*.85,400]].forEach(([s0,sz,wt])=>{if(!s0)return;const o=add({k:'sub',s:s0,x:cx,y,sz,wt,al:'center',mw:rw});y=end(o)+S*1.3});
     break}
-  case 'spot':{ /* The most special you: all the copy small in the middle of the sheet */
-    const fw=fitWrap(T.title.replace(/\n/g,' '),tw,S*2.2,span(c*.4),G.H*.25,4),nl=fw.s.split('\n').length;
-    const sd=[T.sub,T.date].filter(Boolean).join('\n'),bh=nl*fw.sz*1.05+(sd?S*.9+S*P.lead*sd.split('\n').length:0);
-    mDctx.font=`${tw} ${fw.sz}px ${DFAM()}`;const bw=Math.max(...fw.s.split('\n').map(l=>mDctx.measureText(l).width+P.tls*fw.sz*l.length),span(c*.3));
-    const fg=contrastOn(P.acc);
-    it.push({k:'disc',s:'',x:G.W/2,y:G.H/2,r:Math.hypot(bw/2,bh/2)*1.12+S,disc:P.acc,sz:0,big:true,al:'left',lh:1,ls:0,rot:0,wt:400});
-    const t=add({k:'title',s:fw.s,x:G.W/2,y:G.H/2-bh/2,sz:fw.sz,wt:tw,lh:1.05,al:'center',col:fg});
-    add({k:'sub',s:sd,x:G.W/2,y:end(t)+S*.9,sz:S,al:'center',mw:span(c*.45),col:fg});
-    add({k:'place',s:[T.place,T.credit].filter(Boolean).join('\n'),x:G.W/2,vb:G.bottom,sz:S*.85,al:'center',mw:span(c*.6)});
-    break}
   /* typography:templates:end */
   case 'giant':{ /* title lines stretched to fill the page, small text in one footer row */
     const T0=T.title.trim();let lines=(T0.includes('\n')?T0.split('\n'):T0.split(/\s+/)).map(s=>s.trim()).filter(Boolean);

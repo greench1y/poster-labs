@@ -180,7 +180,7 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 const FORMATS={'3:4':[3,4],'4:5':[4,5],'2:3':[2,3],'A-series 1:√2':[1,Math.SQRT2],'F4 895×1280':[895,1280],'1:1':[1,1],'9:16':[9,16],'16:9':[16,9]};
 const READ_FONTS={'Inter':'"Inter"','Helvetica':'"Helvetica Neue",Helvetica,Arial,sans-serif','Space Grotesk':'"Space Grotesk"','IBM Plex Sans':'"IBM Plex Sans"','Archivo':'"Archivo"','IBM Plex Mono':'"IBM Plex Mono"','Instrument Serif':'"Instrument Serif"'};
 Object.assign(READ_FONTS,{'Archivo Black':'"Archivo Black"','Anton':'"Anton"','Unbounded':'"Unbounded"','Rubik Mono One':'"Rubik Mono One"','Bricolage':'"Bricolage Grotesque"'});
-const TEMPLATES={giant:'Giant title',tracked:'Spaced words',bleed:'Bleed (on its side)',broken:'Broken column',book:'Book cover',lineup:'Line-up',stack:'Stacked + column',spot:'Small center',cells:'Letter cells',scatter:'Scattered words',columns:'Columns',bigdate:'Big date',corners:'Corners',stagger:'Staggered list',mirror:'Mirrored',vertical:'Vertical title',repeat:'Header + footer',axis:'Axis',bands:'Bands',footnote:'Footnote',program:'Programme',schedule:'Schedule',labels:'Scattered labels',running:'Running line',steps:'Steps',margin:'Margin column',spine:'Side spine',caption:'Centre caption',quad:'Four corners'};
+const TEMPLATES={giant:'Giant title',tracked:'Spaced words',bleed:'Bleed (on its side)',broken:'Broken column',book:'Book cover',lineup:'Line-up',stack:'Stacked + column',cells:'Letter cells',scatter:'Scattered words',columns:'Columns',bigdate:'Big date',corners:'Corners',stagger:'Staggered list',mirror:'Mirrored',vertical:'Vertical title',repeat:'Header + footer',axis:'Axis',bands:'Bands',footnote:'Footnote',program:'Programme',schedule:'Schedule',labels:'Scattered labels',running:'Running line',steps:'Steps',margin:'Margin column',spine:'Side spine',caption:'Centre caption',quad:'Four corners'};
 /* no swaying text (back-and-forth slide, rows bobbing up and down, breathing tracking or grid) and no typing-on (Line reveal): the user finds it irritating. One-way travel and jumps only */
 const RMOTION={none:'None',jump:'Grid jumps',marquee:'Marquee title',step:'Step templates'};
 const CASES={none:'As typed',upper:'UPPER',lower:'lower'};
@@ -1191,16 +1191,6 @@ function tplItems(name,G,T){
     const rx=G.x(cl)+G.g*.5,rw=G.right-rx,cx=rx+rw/2;let y=G.y(0);
     [[T.sub,S*1.1,700],[T.date,Math.min(M*1.3,fit(T.date,700,rw,false)),700],[T.place,S,500],[T.credit,S*.85,400]].forEach(([s0,sz,wt])=>{if(!s0)return;const o=add({k:'sub',s:s0,x:cx,y,sz,wt,al:'center',mw:rw});y=end(o)+S*1.3});
     break}
-  case 'spot':{ /* The most special you: all the copy small in the middle of the sheet */
-    const fw=fitWrap(T.title.replace(/\n/g,' '),tw,S*2.2,span(c*.4),G.H*.25,4),nl=fw.s.split('\n').length;
-    const sd=[T.sub,T.date].filter(Boolean).join('\n'),bh=nl*fw.sz*1.05+(sd?S*.9+S*P.lead*sd.split('\n').length:0);
-    mDctx.font=`${tw} ${fw.sz}px ${DFAM()}`;const bw=Math.max(...fw.s.split('\n').map(l=>mDctx.measureText(l).width+P.tls*fw.sz*l.length),span(c*.3));
-    const fg=contrastOn(P.acc);
-    it.push({k:'disc',s:'',x:G.W/2,y:G.H/2,r:Math.hypot(bw/2,bh/2)*1.12+S,disc:P.acc,sz:0,big:true,al:'left',lh:1,ls:0,rot:0,wt:400});
-    const t=add({k:'title',s:fw.s,x:G.W/2,y:G.H/2-bh/2,sz:fw.sz,wt:tw,lh:1.05,al:'center',col:fg});
-    add({k:'sub',s:sd,x:G.W/2,y:end(t)+S*.9,sz:S,al:'center',mw:span(c*.45),col:fg});
-    add({k:'place',s:[T.place,T.credit].filter(Boolean).join('\n'),x:G.W/2,vb:G.bottom,sz:S*.85,al:'center',mw:span(c*.6)});
-    break}
   /* quiet:begin — small-text layouts, no large type */
   case 'footnote':{ /* everything small in one block at the foot, bottom-left */
     const t1=T.title.replace(/\n/g,' ');let vb=G.bottom;
@@ -1447,13 +1437,12 @@ const TYPE_STYLES=[
  ['Book cover',()=>({tpl:'book',rfont:'Instrument Serif',tw:400,rcase:'upper',tls:t2(rf(.12,.24)),bodyF:'title',stairs:0}),1],
  ['Line-up',()=>({tpl:'lineup',rfont:pick(['Space Grotesk','Inter','Archivo','IBM Plex Sans']),tw:pick([500,700]),rcase:'upper',tls:0,bodyF:'title',stairs:0}),1],
  ['Stacked',()=>({tpl:'stack',rfont:pick(['Anton','Anton','Archivo Black','Bricolage']),tw:900,rcase:'upper',tls:0,bodyF:'inter',stairs:0}),1],
- ['Small center',()=>({tpl:'spot',rmo:'none',rfont:pick(['Inter','Helvetica','Space Grotesk']),tw:700,rcase:'upper',tls:t2(rf(0,.08)),bodyF:'inter',stairs:0}),1],
  ['Quiet',()=>({tpl:pick(['footnote', 'program', 'schedule', 'labels', 'running', 'steps', 'margin', 'spine', 'caption', 'quad']),rmo:'none',rfont:pick(['Inter','Helvetica','Space Grotesk','IBM Plex Sans']),tw:pick([500,700]),rcase:pick(['none','upper']),tls:t2(rf(0,.06)),bodyF:'inter',stairs:0}),3],
 ];
 function applyType(){const bag=TYPE_STYLES.filter(t=>TEMPLATES[t[1]().tpl]).flatMap(t=>Array(t[2]).fill(t)),st=pick(bag),o=st[1]();
   if(USERF[P.rfont]||(o.rfont&&!READ_FONTS[o.rfont]))delete o.rfont;if(o.rfont&&o.rfont!==P.rfont)P.rax={};Object.assign(P,o);P.tstyle=st[0]}
 /* small-title styles need a solid title: with fill None it would vanish. Wraps the lab's own randAll */
-const SMALL_TPL=['tracked','broken','book','lineup','spot','footnote','program','schedule','labels','running','steps','margin','spine','caption','quad'];
+const SMALL_TPL=['tracked','broken','book','lineup','footnote','program','schedule','labels','running','steps','margin','spine','caption','quad'];
 if(typeof randAll==='function'){const ra0=randAll;randAll=function(...a){const r=ra0.apply(this,a);if(P.tfill==='none'&&SMALL_TPL.includes(P.tpl))P.tfill='solid';return r}}
 /* typography:styles:end */
 function randRMotion(){P.rmo=R()<.55?'none':pick(Object.keys(RMOTION));P.rmoAmt=f2(rf(.25,1));P.rmoSpd=ri(1,3)}
@@ -1510,7 +1499,7 @@ const RECIPES=[
  ['Almost',()=>{pal(['Almost','Raba','Jazz pencil']); /* 9 */
    randLayer(0,{g:'writing',op:pick([1,2,2]),tool:pick(['crayon','marker','pen','charcoal']),w:f2(rf(2.5,7)),p:{0:ri(14,30),1:ri(5,14),2:f2(rf(.6,1)),3:f2(rf(-.3,.4))},place:'page',ink:'random',mo:pick(['boil','draw'])});
    randLayer(1,{g:'writing',op:1,tool:'crayon',w:f2(rf(5,10)),p:{0:ri(8,16)},place:'page',ink:'random'});P.sc[1].on=R()<.5;
-   T({torder:'over',tpl:pick(['tracked','giant','spot','book'])})}],
+   T({torder:'over',tpl:pick(['tracked','giant','caption','book'])})}],
  ['Jazz pencil',()=>{pal(['Jazz pencil','Almost','Raba']); /* 10 */
    randLayer(0,{g:'scrawl',op:2,tool:'crayon',w:f2(rf(2.5,5)),p:{0:ri(4,8),1:f2(rf(.6,1)),2:ri(30,60),4:f2(rf(.4,.8))},place:'page',ink:'random',tex:f2(rf(.7,1)),lt:'out',mo:'boil'});
    randLayer(1,{g:'scrawl',op:2,tool:'crayon',w:f2(rf(2.5,5)),p:{0:ri(3,6),1:f2(rf(.6,1)),2:ri(20,40)},place:'page',ink:'random',lt:'out',mo:'boil'});P.sc[1].on=R()<.7;
@@ -1530,7 +1519,7 @@ const RECIPES=[
    T({torder:'over',tpl:pick(['repeat','stack','giant','corners'])})}],
  ['Crossed face',()=>{pal(['Charcoal','Grey paper']);Object.assign(P,PH({pcrop:pick(['band','band','box']),pcy:f2(rf(.45,.6)),pch:f2(rf(.16,.26)),ptone:'mono'})); /* 15 */
    randLayer(0,{g:'tangle',op:pick([0,1]),tool:'charcoal',w:f2(rf(6,11)),p:{0:1,1:f2(rf(.8,1.1)),2:ri(25,50)},place:'center',ink:'one',ik:1,mo:pick(['boil','draw'])});
-   T({paper:f2(rf(.5,.9)),torder:'over',tpl:pick(['corners','tracked','spot','book'])})}],
+   T({paper:f2(rf(.5,.9)),torder:'over',tpl:pick(['corners','tracked','caption','book'])})}],
  ['Cross out',()=>{pal(['Street red','Neon book','Husby blue','Form & soul','Primary wall','Ink on red']); /* the hero: lines struck through */
    randLayer(0,{g:'strike',op:pick([0,0,1,2]),tool:pick(['crayon','marker','brush','spray','charcoal']),place:pick(['lines','lines','words','title']),ink:pick(['one','one','cycle']),ik:1,mo:pick(['draw','boil','draw'])});
    T({torder:'under',tfill:'solid',tpl:pick(['giant','giant','stack','cells','tracked'])})}],
