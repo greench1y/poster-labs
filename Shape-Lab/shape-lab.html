@@ -1103,7 +1103,7 @@ function tplItems(name,G,T){
   case 'stack':{ /* Mens alors: condensed title stacked down the left, the information in a narrow centred column on the right */
     const T0=T.title.trim(),lines=(T0.includes('\n')?T0.split('\n'):T0.split(/\s+/)).map(x=>x.trim()).filter(Boolean);
     const cl=Math.min(c-1,Math.max(1,Math.round(c*.7))),tw2=G.span(cl)-G.g*.5;
-    if(lines.length){const avail=G.H-2*G.m,szs=lines.map(l=>fit(l,tw,tw2)),tot=szs.reduce((a,s)=>a+s*CAP,0),sy=clamp((avail-G.g*(lines.length-1))/Math.max(1,tot),.3,6);
+    if(lines.length){const avail=G.H-2*G.m,szs0=lines.map(l=>fit(l,tw,tw2)),szs=szs0.map(()=>Math.min(...szs0)),tot=szs.reduce((a,s)=>a+s*CAP,0),sy=clamp((avail-G.g*(lines.length-1))/Math.max(1,tot),.3,1.25);
       let y=G.m;lines.forEach((l,i)=>{add({k:'title',s:l,x:G.x(0),y,sz:szs[i],wt:tw,lh:1,sy});y+=szs[i]*CAP*sy+G.g})}
     const rx=G.x(cl)+G.g*.5,rw=G.right-rx,cx=rx+rw/2;let y=G.y(0);
     [[T.sub,S*1.1,700],[T.date,Math.min(M*1.3,fit(T.date,700,rw,false)),700],[T.place,S,500],[T.credit,S*.85,400]].forEach(([s0,sz,wt])=>{if(!s0)return;const o=add({k:'sub',s:s0,x:cx,y,sz,wt,al:'center',mw:rw});y=end(o)+S*1.3});
@@ -1124,8 +1124,8 @@ function tplItems(name,G,T){
     /* a long title (a sentence) goes two words a line, not one */
     if(!T0.includes('\n')&&lines.length>5){const w=lines;lines=[];for(let i=0;i<w.length;i+=2)lines.push(w.slice(i,i+2).join(' '))}
     if(lines.length){
-      const foot=footH(),avail=G.H-2*G.m-foot,szs=lines.map(l=>fit(l,tw,G.span(c)));
-      const tot=szs.reduce((a,s)=>a+s*CAP,0),raw=(avail-G.g*(lines.length-1))/Math.max(1,tot),sy=clamp(raw,.3,6);
+      const foot=footH(),avail=G.H-2*G.m-foot,szs0=lines.map(l=>fit(l,tw,G.span(c))),szs=szs0.map(()=>Math.min(...szs0)); /* one size for every line */
+      const tot=szs.reduce((a,s)=>a+s*CAP,0),raw=(avail-G.g*(lines.length-1))/Math.max(1,tot),sy=clamp(raw,.3,1.25);
       if(raw<.3)for(let i=0;i<szs.length;i++)szs[i]*=raw/.3; /* still too tall: smaller, never off the sheet */
       let y=G.m;lines.forEach((l,i)=>{add({k:'title',s:l,x:G.x(0),y,sz:szs[i],wt:tw,lh:1,sy});y+=szs[i]*CAP*sy+G.g});
     }
@@ -1137,8 +1137,9 @@ function tplItems(name,G,T){
       const foot=footH(),avail=G.H-2*G.m-foot,aw=G.W-2*G.m;
       const cc=Math.max(1,Math.min(n,Math.round(Math.sqrt(n*aw/avail*1.6)))),rr=Math.ceil(n/cc);
       const cw=(aw-(cc-1)*G.g)/cc,chh=(avail-(rr-1)*G.g)/rr;
-      ch.forEach((t,i)=>{const q=i%cc,r=Math.floor(i/cc),sz=fit(t,tw,cw*.98);
-        add({k:'title',s:t,x:G.m+q*(cw+G.g)+cw/2,y:G.m+r*(chh+G.g),sz,wt:tw,lh:1,al:'center',sy:clamp(chh/(sz*CAP),.3,8)})});
+      const sz=Math.min(...ch.map(t=>fit(t,tw,cw*.98))),sy=clamp(chh/(sz*CAP),.3,1.25); /* one size for every letter */
+      ch.forEach((t,i)=>{const q=i%cc,r=Math.floor(i/cc);
+        add({k:'title',s:t,x:G.m+q*(cw+G.g)+cw/2,y:G.m+r*(chh+G.g)+(chh-sz*CAP*sy)/2,sz,wt:tw,lh:1,al:'center',sy})});
     }
     footer();
     break}
