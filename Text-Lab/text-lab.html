@@ -188,7 +188,11 @@ Object.assign(READ_FONTS,{'Archivo Black':'"Archivo Black"','Anton':'"Anton"','U
 const CASES={none:'As typed',upper:'UPPER',lower:'lower'};
 const EMO={none:'None',drift:'Drift',shuffle:'Shuffle',marquee:'Marquee',type:'Typing'};
 /* arrangements of the title's letters */
-const ARRS={fill:'Fill the page',stack:'Stack',stairs:'Stairs',grid:'Letter grid',repeat:'Repeat rows',rings:'Rings',tumble:'Tumble',column:'Column',axis:'Line up',fan:'Fan bands',brick:'Letter wall',panels:'Panels',trail:'Slab stack'};
+const ARRS={fill:'Fill the page',stack:'Stack',stairs:'Stairs',grid:'Letter grid',repeat:'Repeat rows',rings:'Rings',tumble:'Tumble',column:'Column',axis:'Line up',fan:'Fan bands',brick:'Letter wall',panels:'Panels',trail:'Slab stack',details:'Details',ornament:'Ornament'};
+/* arrangements that are complete pictures by themselves: Random keeps effects off them */
+const WHOLE=['panels','trail','details','ornament'];
+const DORD={random:'Random',wave:'Diagonal',same:'Together'},DFROM={text:'My title',all:'Whole alphabet'};
+const OSYM={turn:'Head to tail',brick:'Brick',mirror:'Mirror',chain:'Two sizes',three:'Three',cross:'Cross',six:'Six'},OMOT={one:'One letter',two:'Two letters'};
 const PFX=['wave','tear','comb','hash','crush'],PFXN={mix:'Mixed',wave:'Wave',tear:'Tear',comb:'Comb columns',hash:'Line noise',crush:'Drips'};
 const AXR={upright:'Upright',along:'Along the axis',across:'Across the axis',alt:'Alternate ±90°',random:'Random quarter turns'};
 const GRAV={still:'Off — resting pile',drop:'Floor opens',flip:'Down ↔ up',sides:'Left ↔ right',round:'Round — down, left, up, right'};
@@ -198,6 +202,7 @@ const UNITS={letter:'Letters',word:'Words',line:'Lines'};
 const SMO={none:'None',wave:'Size wave',stretch:'Stretch',bounce:'Bounce',spin:'Spin',shuffle:'Shuffle'};
 const FMODES={mono:'One color',letter:'Per letter',word:'Per word',line:'Per line'};
 const BOXES={none:'None',letter:'Letters',some:'Some letters',word:'Words',line:'Lines'};
+const WINS={mix:'Mixed',letter:'Whole letter',flip:'Mirror',part:'Another part'};
 const EXTM={shade:'Shade',stripes:'Color stripes',solid:'Accent',slabs:'Outlined slabs'};
 const ENVS=['Everywhere','Stronger down','Stronger up','Stronger right','Centre','Edges','Moving band','Alternate bands'];
 const GHOSTS={off:'Off',behind:'Clean copy behind',half:'After break 1, behind',diff:'Clean copy, difference'};
@@ -287,7 +292,8 @@ const DEF={
  flat:0,frun:3,flatK:.32,flatSh:1.6,flatSx:2.2,salign:'center',flatFl:.3,fspd:0,
  axA:90,axR:'upright',axC:.9,axKeep:false,axZig:.3,axLines:false,axFlip:false,fanS:10,fanB:-4,fanP:1.2,fanPv:0,tumV:'right',bkCols:9,bkCrowd:.6,bkRot:.6,ls:false,lsP:6,lsS:.5,lsA:0,lsD:1,worn:0,grav:'still',gcyc:1,gfall:.55,gbnc:.5,gspin:.6,
  pnRows:4,pnCols:3,pnTorn:.4,pnFx:'mix',pnStrip:6,pnAmt:.5,pnAcc:.35,pnInv:.3,pnZoom:.3,pnJump:4,pnSeed:7,
- trN:36,trJit:.4,trSz:1,trBend:.6,trWave:1,trGap:.3,trGrow:.5,trLean:.5,trFlow:1,trSeed:3,extB:0,trk:0,trkJ:8,
+ trN:36,trJit:.4,trSz:1,trBend:.6,trWave:1,trGap:.3,trGrow:.5,trLean:.5,trFlow:1,trSeed:3,extB:0,dtCols:4,dtRows:5,dtFrom:'text',dtZoom:1.9,dtVary:.35,dtShots:3,dtStay:.5,dtDrift:.3,dtOrd:'random',dtSolid:.35,dtSeed:3,
+ orSym:'mirror',orMot:'one',orN:5.5,orOver:.02,orSmall:.6,orA:0,orPoses:4,orNext:true,orWave:.5,orTrav:0,trk:0,trkJ:3,trkS:.22,trkW:'mix',
  cfix:false,crop:0,cropR:.3,lgrad:'off',dood:0,doodW:1,syms:'№%:,.;()_+*#&@!?/',smear:0,smearA:0,smearK:true,extN:6,
  fmode:'mono',box:'none',boff:1,bgrad:false,bpad:.08,ext:0,extA:135,extM:'shade',ol:0,fa:1,
  brk:[mkBrk('slices',true,{p:[.06,9,0],sp:1}),mkBrk('liquify',false),mkBrk('shatter',false)],
@@ -333,7 +339,7 @@ try{const s=JSON.parse(localStorage.getItem(LSKEY)||'null');if(s&&typeof s==='ob
   P.brk=P.brk.map(fixBrk);
   if(!Array.isArray(P.pal)||P.pal.length!==6)P.pal=DEF.pal.slice();
   if(!FORMATS[P.fmt])P.fmt=DEF.fmt;if(!EMO[P.emo])P.emo=DEF.emo;if(!ARRS[P.arr])P.arr=DEF.arr;if(!SMO[P.smo])P.smo=DEF.smo;
-  if(!FMODES[P.fmode])P.fmode='mono';if(!BOXES[P.box])P.box='none';if(!EXTM[P.extM])P.extM='shade';if(!GHOSTS[P.ghost])P.ghost='off';if(!UNITS[P.unit])P.unit='letter';if(!AXR[P.axR])P.axR='upright';if(!TUMV[P.tumV])P.tumV='right';if(!GRAV[P.grav])P.grav='still';if(!LGRAD[P.lgrad])P.lgrad='off';if(typeof P.syms!=='string')P.syms=DEF.syms;if(P.doodW>3)P.doodW=1;delete P.doodK;
+  if(!FMODES[P.fmode])P.fmode='mono';if(!BOXES[P.box])P.box='none';if(!EXTM[P.extM])P.extM='shade';if(!WINS[P.trkW])P.trkW='mix';if(!DORD[P.dtOrd])P.dtOrd='random';if(!DFROM[P.dtFrom])P.dtFrom='text';if(!OSYM[P.orSym])P.orSym='mirror';if(!OMOT[P.orMot])P.orMot='one';if(!GHOSTS[P.ghost])P.ghost='off';if(!UNITS[P.unit])P.unit='letter';if(!AXR[P.axR])P.axR='upright';if(!TUMV[P.tumV])P.tumV='right';if(!GRAV[P.grav])P.grav='still';if(!LGRAD[P.lgrad])P.lgrad='off';if(typeof P.syms!=='string')P.syms=DEF.syms;if(P.doodW>3)P.doodW=1;delete P.doodK;
   if(!READ_FONTS[P.rfont])P.rfont=DEF.rfont;
   if(typeof P.desc!=='string')P.desc=DEF.desc;
   if(!P.custom){const pr=PRESETS[P.preset];if(!pr||pr.title!==P.title||pr.desc!==P.desc){P.custom={title:P.title,desc:P.desc};P.preset=-1}}
@@ -542,19 +548,20 @@ function renderGL(ph){
 const cv=$('#cv'),ctx=cv.getContext('2d');
 const mctx=document.createElement('canvas').getContext('2d');
 const tcv=document.createElement('canvas'),tctx=tcv.getContext('2d');     /* the coloured title: the texture the breaks bend */
+const rcv=document.createElement('canvas'),rctx=rcv.getContext('2d',{willReadFrequently:true});rcv.width=rcv.height=320; /* small rasters of letters for Details and Ornament */
 const mDcv=document.createElement('canvas'),mDctx=mDcv.getContext('2d');   /* measuring with display axes */
 /* canvas text takes font-variation-settings from the canvas element's own style, so these live (hidden) in the DOM */
 const hiddenHost=el('div');hiddenHost.style.cssText='position:fixed;left:-99999px;top:0;width:1px;height:1px;overflow:hidden;visibility:hidden;pointer-events:none';
-document.body.append(hiddenHost);[tcv,mDcv].forEach(x=>hiddenHost.append(x));
+document.body.append(hiddenHost);[tcv,mDcv,rcv].forEach(x=>hiddenHost.append(x));
 const USERF={};
 const axesOf=name=>(USERF[name]&&USERF[name].axes)||[];
 const varStr=(name,vals)=>{const a=axesOf(name);return a.length?a.map(x=>`"${x.tag}" ${vals[x.tag]??x.def}`).join(', '):'normal'};
 function axWeight(name,vals,fb){const w=axesOf(name).find(x=>x.tag==='wght');return w&&w.min>=1&&w.max<=1000?Math.round(vals.wght??w.def):fb}
 let lastVar='';
-function applyVariations(){const r=varStr(P.rfont,P.rax);if(r===lastVar)return;lastVar=r;MW.clear();
-  [tcv,mDcv,cv].forEach(x=>x.style.fontVariationSettings=r);
+function applyVariations(){const r=varStr(P.rfont,P.rax);if(r===lastVar)return;lastVar=r;(MW.clear(),clearShapes());
+  [tcv,mDcv,cv,rcv].forEach(x=>x.style.fontVariationSettings=r);
   /* force a style recalc and drop the cached canvas font, otherwise back-to-back renders (the wall) draw with the previous axes */
-  [tcv,mDcv,cv].forEach(x=>getComputedStyle(x).fontVariationSettings);[tctx,mDctx,ctx].forEach(c=>c.font='1px serif')}
+  [tcv,mDcv,cv,rcv].forEach(x=>getComputedStyle(x).fontVariationSettings);[tctx,mDctx,ctx,rctx].forEach(c=>c.font='1px serif')}
 let RW=0,RH=0,renderK=null,exporting=false;
 function baseSize(){const [a,b]=FORMATS[P.fmt];if(a<=b)return [Math.round(1600*a/b/2)*2,1600];return [1600,Math.round(1600*b/a/2)*2]}
 function ensureSize(){
@@ -584,6 +591,125 @@ function titleLines(maxL){
   const tot=ws.join(' ').length,per=tot/n,out=[];let cur='';
   ws.forEach(w=>{const t2=cur?cur+' '+w:w;if(cur&&out.length<n-1&&Math.abs(t2.length-per)>Math.abs(cur.length-per)){out.push(cur);cur=w}else cur=t2});
   out.push(cur);return out}
+/* ================= Details and Ornament (from Kinetic Type): letter shapes are measured on small rasters ================= */
+const GM=new Map(),IM=new Map(),PLANS=new Map(),LAYS=new Map();
+function clearShapes(){GM.clear();IM.clear();PLANS.clear();LAYS.clear()}
+const keepIn=(m,k,v,n)=>{if(m.size>=n)m.delete(m.keys().next().value);m.set(k,v);return v};
+/* ink box of a letter at size 100, from the pen: left, right, up, down */
+function gm(ch){const k=TFONT(100)+'|'+ch,o=GM.get(k);if(o)return o;rctx.font=TFONT(100);const m=rctx.measureText(ch);
+  return keepIn(GM,k,{l:m.actualBoundingBoxLeft,r:m.actualBoundingBoxRight,a:m.actualBoundingBoxAscent,d:m.actualBoundingBoxDescent},2000)}
+const inkMid=m=>[(m.r-m.l)/2,(m.d-m.a)/2];
+const poolOf=t=>{const a=[...new Set([...t].filter(c=>c.trim()))],b=a.filter(c=>/[\p{L}\p{N}&?!#@%]/u.test(c));return b.length?b:a};
+const rng=n=>{let a=(n*2654435761)>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}};
+/* piece whose glyph point q (size-100 units from the pen) lands on the page point (x,y), through the matrix m and the turn rot */
+function pinned(ch,i,w,l,x,y,sz,q,rot,m,o){const a=advs(ch)[0]*sz/100,u=q[0]*sz/100-a/2,v=q[1]*sz/100+sz*CAP/2,c=Math.cos(rot),n=Math.sin(rot),X=c*u-n*v,Y=n*u+c*v;
+  const M=m||[1,0,0,1];return mkPiece(ch,i,w,l,x-M[0]*X-M[2]*Y,y-M[1]*X-M[3]*Y,sz,a,Object.assign({rot},m?{m}:{},o))}
+/* where to look: running sums of a letter's ink and of its bends (curves and joints, not straight edges) */
+function inkMap(ch){const k=TFONT(100)+'|'+ch,old=IM.get(k);if(old)return old;
+  const m=gm(ch),w=clamp(Math.ceil(m.l+m.r),4,320),h=clamp(Math.ceil(m.a+m.d),4,320),x=rctx;
+  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,320,320);x.fillStyle='#000';x.font=TFONT(100);x.fillText(ch,m.l,m.a);
+  const d=x.getImageData(0,0,w,h).data,on=(i,j)=>i<w&&j<h&&d[(j*w+i)*4+3]>127?1:0,W1=w+1,ink=new Float32Array(W1*(h+1)),bend=new Float32Array(W1*(h+1));
+  for(let j=0;j<h;j++)for(let i=0;i<w;i++){const a=on(i,j),b=on(i+1,j),e=on(i,j+1),f=on(i+1,j+1),s=a+b+e+f,q=(j+1)*W1+i+1;
+    ink[q]=a+ink[q-1]+ink[q-W1]-ink[q-W1-1];bend[q]=(s===1||s===3||(s===2&&a===f)?1:0)+bend[q-1]+bend[q-W1]-bend[q-W1-1]}
+  const sum=(t,x0,y0,x1,y1)=>{const X=v=>clamp(Math.round(v),0,w),Y=v=>clamp(Math.round(v),0,h);return t[Y(y1)*W1+X(x1)]-t[Y(y0)*W1+X(x1)]-t[Y(y1)*W1+X(x0)]+t[Y(y0)*W1+X(x0)]};
+  return keepIn(IM,k,{w,h,ink:(...a)=>sum(ink,...a),bend:(...a)=>sum(bend,...a)},300)}
+/* shots of every cell: which letter, which part of it, how close */
+function detailPlan(pool,cw,chh,N){
+  const K=Math.max(1,P.dtShots|0),key=[TFONT(100),pool.join(''),(cw/chh).toFixed(3),N,K,P.dtZoom,P.dtVary,P.dtStay,P.dtSeed,P.seed].join('|'),old=PLANS.get(key);if(old)return old;
+  const r=rng(P.dtSeed*7919+(P.seed|0)),deck=[],base=P.dtZoom,g=Math.sqrt(cw*chh),W0=cw/g,H0=chh/g;
+  const deal=()=>{if(!deck.length){deck.push(...pool);for(let i=deck.length-1;i>0;i--){const j=Math.floor(r()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}}return deck.pop()};
+  return keepIn(PLANS,key,Array.from({length:N},()=>{const shots=[];
+    for(let k=0;k<K;k++){const prev=shots[k-1],same=prev&&r()<P.dtStay,ch=same?prev.ch:deal(),M=inkMap(ch),size=Math.max(20,Math.sqrt(M.w*M.h)),z=same?prev.z:Math.pow(2,(r()-.5)*2*P.dtVary)/size;
+      const w=W0/(base*z),h=H0/(base*z),side=Math.sqrt(w*h),list=[];
+      for(let j=0;j<=10;j++)for(let i=0;i<=10;i++){const u=.14+i*.072,v=.14+j*.072,far=same?Math.min(1,Math.hypot(u-prev.u,v-prev.v)*size/side):0,x=u*M.w,y=v*M.h;
+        const cov=M.ink(x-w/2,y-h/2,x+w/2,y+h/2)/(w*h),b=M.bend(x-w*.36,y-h*.36,x+w*.36,y+h*.36);
+        list.push({u,v,s:Math.min(1,b/(side*.5))+Math.min(3,b)*.25-Math.abs(cov-.48)*1.6-(cov<.2||cov>.85?.7:0)+far*.6})}
+      list.sort((a,b)=>b.s-a.s);const b=list[Math.floor(r()*5)],an=r()*TAU;
+      shots.push({ch,z,u:b.u,v:b.v,dx:Math.cos(an),dy:Math.sin(an),run:same?prev.run:k,dir:Math.floor(r()*4),c1:r(),c2:r(),c3:r()})}
+    return shots}),40)}
+/* Details: a grid of close-ups, edge to edge. The camera travels over a letter, then the next letter pushes in */
+function layDetails(out,ph,t,yA,yB){
+  const pool=P.dtFrom==='all'?[...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789&?']:poolOf(t);if(!pool.length)return 0;
+  const nc=Math.max(1,P.dtCols|0),nr=Math.max(1,P.dtRows|0),cw=RW/nc,chh=(yB-yA)/nr,g=Math.sqrt(cw*chh)*P.dtZoom,plan=detailPlan(pool,cw,chh,nc*nr),K=plan[0].length,ps=[];
+  const inks=[...new Set(P.pal.slice(1,clamp(P.nCol|0,2,6)))],mono=P.fmode==='mono';
+  /* ground and ink of a shot hold while the camera stays on the letter */
+  const paint=s=>{const own=mono?P.txt:inks[Math.floor(s.c2*inks.length)];return s.c1>=P.dtSolid?[P.pal[0],own]:[own,mono?P.pal[0]:onBox(own,Math.floor(s.c3*6))]};
+  const io=u=>u<.5?8*u**4:1-Math.pow(-2*u+2,4)/2,move=.3;
+  plan.forEach((shots,i)=>{const cx=i%nc,cy=Math.floor(i/nc),x=cx*cw,y=yA+cy*chh,X=Math.round(x),Y=Math.round(y),X2=Math.round(x+cw),Y2=Math.round(y+chh);
+    const o=P.dtOrd==='random'?hsh(i*3.7+P.dtSeed):P.dtOrd==='wave'?1-(cx+cy)/Math.max(1,nc+nr-1):0,v=ph*K+o,k=Math.floor(v),l=v-k,A=shots[k%K],B=shots[(k+1)%K];
+    const m=io(clamp((l-1+move)/move)),stay=B.ch===A.ch&&B.run===A.run;
+    const view=(s,l2)=>{const q=gm(s.ch),z=g*s.z,d=P.dtDrift*.35*(l2-.5)*Math.min(cw,chh)/z;return [s.u*(q.l+q.r)-q.l+s.dx*d,s.v*(q.a+q.d)-q.a+s.dy*d,z]};
+    const cell=(s,w,ox,oy)=>{const x0=Math.max(X,Math.round(x+ox)),y0=Math.max(Y,Math.round(y+oy)),x1=Math.min(X2,Math.round(x+ox+cw)),y1=Math.min(Y2,Math.round(y+oy+chh));if(x1<=x0||y1<=y0)return;
+      const [bg,ink]=paint(shots[s.run]),R=[x0,y0,x1-x0,y1-y0];ps.push({x:x0,y:y0,w:R[2],h:R[3],bg});
+      out.push(pinned(s.ch,i,i,cy,x+ox+cw/2,y+oy+chh/2,w[2]*100,[w[0],w[1]],0,null,{col:ink,clip:R}))};
+    const a=view(A,l);if(m<=0){cell(A,a,0,0);return}
+    const b=view(B,l-1);if(stay){cell(A,a.map((q,n)=>q+(b[n]-q)*m),0,0);return}
+    const dx=[1,-1,0,0][B.dir]*cw,dy=[0,0,1,-1][B.dir]*chh;cell(A,a,-dx*m,-dy*m);cell(B,b,dx*(1-m),dy*(1-m))});
+  out.panels=ps;return nc*nr}
+/* a letter turned, mirrored and scaled about the centre of its ink, as a raster: outline profiles, and ink points for overlap tests */
+const OR=96;let ORK=.5;
+function stampMask(ch,o,th){
+  const x=rctx,n=OR*2,[ix,iy]=inkMid(gm(ch));
+  x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,n,n);x.fillStyle='#000';x.translate(OR,OR);x.scale(ORK,ORK);x.rotate(o.a);x.scale(o.m*o.s,o.s);x.rotate(th);x.font=TFONT(100);x.fillText(ch,-ix,-iy);x.setTransform(1,0,0,1,0,0);
+  const d=x.getImageData(0,0,n,n).data,bit=new Uint8Array(n*n),L=new Int16Array(n).fill(9999),R2=new Int16Array(n).fill(-9999),T=new Int16Array(n).fill(9999),B=new Int16Array(n).fill(-9999),all=[];
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++)if(d[(j*n+i)*4+3]>127){bit[j*n+i]=1;const X=i-OR,Y=j-OR;if(X<L[j])L[j]=X;if(X>R2[j])R2[j]=X;if(Y<T[i])T[i]=Y;if(Y>B[i])B[i]=Y;all.push(X,Y)}
+  const pts=[],st=Math.max(1,Math.floor(all.length/2/260));for(let i=0;i<all.length;i+=st*2)pts.push(all[i],all[i+1]);
+  let w=0,h=0;for(let i=0;i<n;i++){if(R2[i]>-9999)w=Math.max(w,R2[i],-L[i]);if(B[i]>-9999)h=Math.max(h,B[i],-T[i])}
+  return {bit,L,R:R2,T,B,pts,w:w*2,h:h*2}}
+/* how far B has to stand from A along one axis to touch it, when it is shifted by off along the other */
+const touch=(p,q,off)=>{const n=OR*2,o=Math.round(off);let d=-9999;for(let i=Math.max(0,o);i<Math.min(n,n+o);i++)if(p[i]>-9999&&q[i-o]<9999)d=Math.max(d,p[i]-q[i-o]+1);return d};
+const hits=(A,B,dx,dy)=>{const n=OR*2;let c=0;for(let i=0;i<B.pts.length;i+=2){const x=Math.round(B.pts[i]+dx)+OR,y=Math.round(B.pts[i+1]+dy)+OR;if(x>=0&&y>=0&&x<n&&y<n&&A.bit[y*n+x]&&++c>1)return true}return false};
+const oit=(a,m,s,y)=>({a,m,s:s||1,y:y||0}),PI=Math.PI;
+/* no plain four-fold pinwheel on purpose: with L, J, Z, S or 7 it draws a swastika. Cross mirrors every other arm */
+const SYMM={turn:{rows:()=>[[oit(0,1),oit(PI,1)]]},brick:{rows:()=>[[oit(0,1)],[oit(PI,1)]],shift:.5},mirror:{rows:()=>[[oit(0,1),oit(0,-1)],[oit(PI,-1),oit(PI,1)]]},
+  chain:{rows:s=>[[oit(0,1,1,0),oit(PI,1,1,.5),oit(0,1,s,.1),oit(PI,1,s,.5)]]},three:{n:3,hex:true},six:{n:6,hex:true},cross:{n:4}};
+const ornItems=(S,small)=>S.rows?S.rows(small).flat():Array.from({length:S.n},(_,k)=>oit(k*PI*2/S.n,S.n===4&&k%2?-1:1));
+/* places of the copies in one tile and the two steps of the lattice, in units of the letter (100 = font size) */
+function ornLayout(S,small,chars,th){
+  const far=Math.max(1,...chars.map(q=>{const m=gm(q);return Math.hypot(m.l+m.r,m.a+m.d)/2}));ORK=Math.min(.5,(OR-4)/far);
+  const items=ornItems(S,small),M=items.map((o,i)=>stampMask(chars[i%chars.length],o,th)),pos=items.map(()=>[0,0]),up=v=>v.map(q=>q/ORK),big=Math.max(...M.map(q=>Math.max(q.w,q.h)),8),hgt=Math.max(...M.map(q=>q.h),8);
+  if(S.rows){const rows=S.rows(small);let n=0;const idx=rows.map(r=>r.map(()=>n++)),rw=idx.map((ids,r)=>{let x=0;
+      ids.forEach((q,i)=>{pos[q]=[x,rows[r][i].y*hgt];const nx=ids[(i+1)%ids.length],ny=rows[r][(i+1)%ids.length].y*hgt;x+=Math.max((M[q].w+M[nx].w)*.16,touch(M[q].R,M[nx].L,ny-pos[q][1]))});return x});
+    const wid=Math.max(...rw,4);idx.forEach((ids,r)=>ids.forEach(q=>{pos[q][0]=pos[q][0]*wid/rw[r]+r*(S.shift||0)*wid}));
+    let y=0;const y0=idx.map(()=>0);
+    idx.forEach((ids,r)=>{const nx=idx[(r+1)%idx.length];let d=hgt*.3;y0[r]=y;
+      for(const a of ids)for(const b of nx)for(let s=-2;s<=2;s++){const q=touch(M[a].B,M[b].T,pos[b][0]+s*wid-pos[a][0]);if(q>-9000)d=Math.max(d,q+pos[a][1]-pos[b][1])}
+      y+=d});
+    idx.forEach((ids,r)=>ids.forEach(q=>{pos[q][1]+=y0[r]}));
+    return {far,pos:pos.map(up),a:up([wid,0]),b:up([0,y])}}
+  /* rosette: the arms move in to the centre until they touch, then the rosettes move together until they touch */
+  const dir=items.map(o=>[Math.sin(o.a),-Math.cos(o.a)]),N=items.length;let r=big*1.1;
+  const free=r=>{for(let i=0;i<N;i++)for(let j=i+1;j<N;j++)if(hits(M[i],M[j],(dir[j][0]-dir[i][0])*r,(dir[j][1]-dir[i][1])*r))return false;return true};
+  while(r>big*.12&&free(r-1))r-=1;
+  /* the lattice may turn against the rosettes: the turn that packs them closest wins (45° only for Cross, which has mirrors) */
+  const step=q=>(S.hex?[0,PI/3,PI*2/3]:[0,PI/2,PI/4,PI*3/4]).map((v,i)=>{const l=!S.hex&&i>1?Math.SQRT2:1;return [Math.cos(v+q)*l,Math.sin(v+q)*l]});
+  const pack=q=>{const st=step(q),clear=L=>{for(const s of st)for(let i=0;i<N;i++)for(let j=0;j<N;j++){const dx=s[0]*L+(dir[j][0]-dir[i][0])*r,dy=s[1]*L+(dir[j][1]-dir[i][1])*r;if(Math.abs(dx)<big&&Math.abs(dy)<big&&hits(M[i],M[j],dx,dy))return false}return true};
+    let L=2*r+big*1.1;while(L>big*.8&&clear(L-1.5))L-=1.5;return L};
+  let best=0,L=pack(0);for(const d of S.hex?[8,16,24,30,36,44,52]:[45]){const q=pack(d*PI/180);if(q<L-1){L=q;best=d*PI/180}}
+  const v=best+(S.hex?PI/3:PI/2);
+  return {far,pos:dir.map(d=>up([d[0]*r,d[1]*r])),a:up([L*Math.cos(best),L*Math.sin(best)]),b:up([L*Math.cos(v),L*Math.sin(v)])}}
+/* Ornament: one or two letters repeated by a symmetry until they touch. They turn together into the next ornament */
+function layOrnament(out,ph,t,yA,yB){
+  const pool=poolOf(t);if(!pool.length)return 0;
+  const W=RW,H=yB-yA,cy0=(yA+yB)/2,Y=SYMM[P.orSym]||SYMM.mirror,K=Math.max(1,P.orPoses|0),two=P.orMot==='two',mod=(a,b)=>((a%b)+b)%b,mixv=(a,b,m)=>a+(b-a)*m;
+  const lettersOf=k=>{const i=P.orNext?mod(k,K)*(two?2:1):0;return two?[pool[i%pool.length],pool[(i+1)%pool.length]]:[pool[i%pool.length]]},turnOf=k=>k*TAU/K;
+  const solve=k=>{k=mod(k,K);const c=lettersOf(k),key=[TFONT(100),c.join(''),P.orSym,P.orSmall,(k/K).toFixed(4)].join('|');return LAYS.get(key)||keepIn(LAYS,key,ornLayout(Y,P.orSmall,c,turnOf(k)),300)};
+  const L2=(u,v,m)=>[mixv(u[0],v[0],m),mixv(u[1],v[1],m)],io=u=>u<.5?4*u**3:1-Math.pow(-2*u+2,3)/2;
+  const v=ph*K,k=Math.floor(v),hold=.45,still=K===1,u=still?0:clamp((v-k-hold)/(1-hold)),e=io(u),A0=solve(k),B0=u>0?solve(k+1):A0;
+  const lay=u>0?{far:mixv(A0.far,B0.far,e),pos:A0.pos.map((q,i)=>L2(q,B0.pos[i],e)),a:L2(A0.a,B0.a,e),b:L2(A0.b,B0.b,e)}:A0,items=ornItems(Y,P.orSmall),nI=items.length;
+  const s=Math.min(RW,RH)/P.orN/70/Math.max(1,lay.far/85),z=1-P.orOver,a=lay.a.map(q=>q*z),b=lay.b.map(q=>q*z),A=lettersOf(k),B=lettersOf(k+1);
+  const D=Math.hypot(W,H)/2/s,det=Math.max(1,Math.abs(a[0]*b[1]-a[1]*b[0])),pad=lay.far*2.4,ni=Math.min(60,Math.ceil((D+pad)*Math.hypot(...b)/det)),nj=Math.min(60,Math.ceil((D+pad)*Math.hypot(...a)/det)),run=ph*(P.orTrav|0);
+  const mid=lay.pos.reduce((q,w)=>[q[0]+w[0]*z/nI,q[1]+w[1]*z/nI],[0,0]),an=P.orA*PI/180,ca=Math.cos(an),sa=Math.sin(an),R=lay.far*1.25*s;
+  for(let j=-nj;j<=nj;j++)for(let i=-ni;i<=ni;i++)for(let n=0;n<nI;n++){
+    const o=items[n],x=(i+run)*a[0]+j*b[0]+lay.pos[n][0]*z-mid[0],y=(i+run)*a[1]+j*b[1]+lay.pos[n][1]*z-mid[1],sx=(x*ca-y*sa)*s,sy=(x*sa+y*ca)*s;
+    if(Math.abs(sx)>W/2+R||Math.abs(sy)>H/2+R)continue;
+    const late=Math.min(1,Math.hypot(sx,sy)/(Math.hypot(W,H)/2))*P.orWave*.5,m=still?0:io(clamp((u-late)/(1-P.orWave*.5)));
+    const c0=A[n%A.length],c1=B[n%B.length],swap=c0!==c1,ch=swap&&m>.5?c1:c0,sq=swap?Math.max(.02,Math.abs(Math.cos(m*PI))):1;
+    const w=an+o.a,cw=Math.cos(w),sw=Math.sin(w),mx=o.m*o.s*sq;
+    const ci=P.fmode==='letter'?n+(nI<3?mod(j,3):0):P.fmode==='line'?mod(j,6):-1;
+    out.push(pinned(ch,n,n,mod(j,6),W/2+sx,cy0+sy,s*100,inkMid(gm(ch)),turnOf(k)+m*TAU/K,[cw*mx,sw*mx,-sw*o.s,cw*o.s],
+      {col:ci>=0?palC(1+ci):P.fmode==='word'&&n===0&&(nI>2||j%2===0)?P.acc:P.txt,clip:Math.abs(sy)>H/2-R&&(yA>0||yB<RH)?[0,yA,RW,H]:null}))}
+  return nI}
 /* per-unit random (letter / word / line) and per-letter random */
 const hu=(p,k)=>hsh((P.unit==='word'?p.w*7.13:P.unit==='line'?p.l*19.7:p.i*3.31)+k*11.9);
 /* piece: {ch,i,w,l,x,y,sz,sx,sy,rot,a (advance at sz)}; x,y = centre of the cap height box */
@@ -723,6 +849,9 @@ function layoutTitle(ph,box){
         const W1=(q.w-gp*4)*z,sz=lh*z/CAP,cy=q.y+gp+l*(lh+gp)+lh/2;let x=q.x+q.w/2-W1/2+(z-1)*q.w*(h(i,51)-.5);
         ch.forEach((c,j)=>{const pw=W1*wt[j]/ts,aa=a[j]*sz/100;out.push(mkPiece(c,gi++,i,l,x+pw/2,cy,sz,aa,{sx:pw/aa*.985,col:q.ink,clip}));x+=pw})}});
     out.panels=ps;
+  }else if(P.arr==='details'||P.arr==='ornament'){
+    const E=box[4]||{},yA=E.nt?Math.round(Y0):0,yB=E.nb?Math.round(Y1):RH;
+    gi=(P.arr==='details'?layDetails:layOrnament)(out,ph,lines0.join(' '),yA,yB);
   }else if(P.arr==='trail'){
     /* slab stack: every letter is a pack of flat coloured slabs with a thin outline, packed along a bending path; the word
        reads from the top down. Colour flow moves the inks one way through the stack, whole turns per loop */
@@ -805,7 +934,7 @@ function layoutTitle(ph,box){
   });
   /* fall flat (The Low End Theory): runs of 1…N letters inside a word lie down on the floor — squashed, stretched,
      leaning, sometimes mirrored — around their own baseline. Fall cycles make them stand up and fall again (seamless). */
-  if(P.flat>0&&P.arr!=='panels'&&P.arr!=='trail'){let run=[],runs=[],len=0,id=0;
+  if(P.flat>0&&!WHOLE.includes(P.arr)){let run=[],runs=[],len=0,id=0;
     const close=()=>{if(run.length)runs.push(run);run=[]};
     out.forEach((p,k)=>{const prev=out[k-1];
       if(!prev||prev.l!==p.l||prev.w!==p.w||run.length>=len||Math.abs(p.y-prev.y)>p.sz*.2){close();len=1+Math.floor(hsh(id*5.3+p.i*.7+2)*Math.max(1,P.frun));id++}
@@ -876,19 +1005,30 @@ function tearPanels(c,ps){
       c.drawImage(pcv,0,sy,q.w-off,h,q.x+off,q.y+y,q.w-off,h);
       if(off)c.drawImage(pcv,q.w-off,sy,off,h,q.x,q.y+y,off,h)}});
   c.restore()}
-/* tracking marks: thin frames on the letters with their real coordinates, as in computer vision overlays; they jump */
-function drawTrack(c,ph,pieces){
-  const n=P.trk|0;if(!n)return;const last={};pieces.forEach((p,i)=>{last[p.i]=i});const L=Object.values(last).map(i=>pieces[i]).filter(p=>p.x>0&&p.x<RW&&p.y>0&&p.y<RH);if(!L.length)return;
-  const u=RH/1000,k=Math.floor(ph*Math.max(1,P.trkJ))%Math.max(1,P.trkJ),g=P.pal[0],ink=P.txt;let prev=null;
-  const two=(f,w)=>{c.strokeStyle=g;c.lineWidth=w+1.8*u;f();c.strokeStyle=ink;c.lineWidth=w;f()};
-  c.save();c.font=`500 ${9.5*u}px "IBM Plex Mono"`;c.textAlign='left';c.textBaseline='alphabetic';if(HAS_LS)c.letterSpacing='0px';
-  for(let i=0;i<n;i++){const h=b=>hsh(i*11.3+k*37.1+b*4.7+P.pnSeed),p=L[Math.floor(h(1)*L.length)],turn=Math.abs(Math.sin(p.rot))>.7;
-    let w=Math.min(RW*.5,p.a*Math.abs(p.sx)),hh=Math.min(RH*.4,p.sz*CAP*Math.abs(p.sy));if(turn)[w,hh]=[hh,w];w*=.35+.65*h(2);hh*=.3+.7*h(3);
-    const x=p.x+(h(4)-.5)*w*.6,y=p.y+(h(5)-.5)*hh*.8,r=4*u;
-    if(prev&&h(6)<.6)two(()=>{c.beginPath();c.moveTo(...prev);c.lineTo(x,y);c.stroke()},.7*u);
-    two(()=>c.strokeRect(x-w/2,y-hh/2,w,hh),1*u);two(()=>{c.beginPath();c.moveTo(x-r,y);c.lineTo(x+r,y);c.moveTo(x,y-r);c.lineTo(x,y+r);c.stroke()},1*u);
-    const tx=(x/RW).toFixed(2)+' '+(y/RH).toFixed(2),tw=c.measureText(tx).width,lx=clamp(x-w/2,2*u,RW-tw-6*u),ly=Math.max(12*u,y-hh/2-3*u);
-    c.fillStyle=ink;c.fillRect(lx-2*u,ly-9*u,tw+4*u,12*u);c.fillStyle=g;c.fillText(tx,lx,ly);prev=[x,y]}
+/* windows: small openings over the finished title. Each shows one whole letter in another ink, a mirror of its place or a
+   piece from elsewhere, then jumps. Only letters: no frames, lines, crosses or coordinates (user 2026-12-27) */
+const wcp=document.createElement('canvas'),wcpx=wcp.getContext('2d');
+function drawWindows(c,ph,pieces){
+  const n=P.trk|0;if(!n)return;const last={};pieces.forEach((p,i)=>{last[p.i]=i});
+  const L=Object.values(last).map(i=>pieces[i]).filter(p=>(p.ch||'').trim()&&p.x>0&&p.x<RW&&p.y>0&&p.y<RH);if(!L.length)return;
+  if(wcp.width!==RW||wcp.height!==RH){wcp.width=RW;wcp.height=RH}wcpx.drawImage(cv,0,0);
+  const J=Math.max(1,P.trkJ|0),M=Math.min(RW,RH),inks=[...new Set(P.pal.slice(1,clamp(P.nCol|0,2,6)))];
+  c.save();c.textAlign='left';c.textBaseline='alphabetic';if(HAS_LS)c.letterSpacing='0px';
+  for(let i=0;i<n;i++){const v=ph*J+i/n,k=Math.floor(v)%J,l=v-Math.floor(v),h=b=>hsh(i*11.3+k*37.1+b*4.7+P.pnSeed);
+    const p=L[Math.floor(h(1)*L.length)%L.length],open=ease(clamp(l/.08))*ease(clamp((1-l)/.08));
+    const w0=M*P.trkS*(.5+1.1*h(2)),hh=M*P.trkS*(.4+1.3*h(3)*h(3));
+    const cx=clamp(p.x+(h(4)-.5)*w0*.8,w0/2,RW-w0/2),cy=clamp(p.y+(h(5)-.5)*hh*.8,hh/2,RH-hh/2);
+    /* inside a tile the window keeps to the tile and its ground */
+    const q=pieces.panels&&pieces.panels.find(t=>cx>=t.x&&cx<t.x+t.w&&cy>=t.y&&cy<t.y+t.h),bg=q&&q.bg||P.pal[0];
+    let x0=cx-w0*open/2,x1=cx+w0*open/2,y0=cy-hh/2,y1=cy+hh/2;
+    if(q){x0=Math.max(x0,q.x);x1=Math.min(x1,q.x+q.w);y0=Math.max(y0,q.y);y1=Math.min(y1,q.y+q.h)}
+    x0=Math.round(x0);x1=Math.round(x1);y0=Math.round(y0);y1=Math.round(y1);const w=x1-x0,H=y1-y0;if(w<2||H<2)continue;
+    const kind=P.trkW!=='mix'?P.trkW:h(8)<.55?'letter':h(8)<.8?'flip':'part';
+    if(kind==='letter'){c.fillStyle=bg;c.fillRect(x0,y0,w,H);c.font=TFONT(200);const m=c.measureText(p.ch),mw=m.actualBoundingBoxLeft+m.actualBoundingBoxRight,mh=m.actualBoundingBoxAscent+m.actualBoundingBoxDescent;if(mw<1||mh<1)continue;
+      const ok=inks.filter(z=>cRatio(z,bg)>=2.2),col=ok.length?ok[Math.floor(h(9)*ok.length)%ok.length]:relL(bg)>.18?'#0a0a0a':'#ffffff',o=M*.005;
+      c.save();c.translate(x0+o,y0+o);c.scale(Math.max(1,w-2*o)/mw,Math.max(1,H-2*o)/mh);c.fillStyle=col;c.fillText(p.ch,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);c.restore()}
+    else if(kind==='flip'){c.save();c.translate(x0+x1,0);c.scale(-1,1);c.drawImage(wcp,x0,y0,w,H,x0,y0,w,H);c.restore()}
+    else{const z=L[Math.floor(h(10)*L.length)%L.length],sx=Math.round(clamp(z.x-w/2,0,RW-w)),sy=Math.round(clamp(z.y-H/2,0,RH-H));c.drawImage(wcp,sx,sy,w,H,x0,y0,w,H)}}
   c.restore()}
 function drawTitle(c,pieces){
   c.save();c.textAlign='left';c.textBaseline='alphabetic';if(HAS_LS)c.letterSpacing='0px';
@@ -899,7 +1039,7 @@ function drawTitle(c,pieces){
     c.beginPath();q.forEach((v,k)=>k?c.lineTo(v[0],v[1]):c.moveTo(v[0],v[1]));c.closePath();c.fill()});
   if(pieces.panels)pieces.panels.forEach(q=>{if(q.bg){c.fillStyle=q.bg;c.fillRect(q.x,q.y,q.w,q.h)}});
   /* boxes behind the letters (a box covers the letter's advance plus tracking, so neighbours in a word/line merge) */
-  if(P.box!=='none'&&!curBand&&!pieces.panels&&P.arr!=='trail')pieces.forEach(p=>{if(!someBox(p))return;const [x,y,w,h]=cellOf(p);
+  if(P.box!=='none'&&!curBand&&!pieces.panels&&!WHOLE.includes(P.arr))pieces.forEach(p=>{if(!someBox(p))return;const [x,y,w,h]=cellOf(p);
     const col=boxCol(p);inFrame(c,p,()=>{
       if(P.bgrad){const g=c.createLinearGradient(0,y,0,y+h);g.addColorStop(0,col);g.addColorStop(1,palC(2+boxKey(p)));c.fillStyle=g}else c.fillStyle=col;
       c.fillRect(x,y,w,h)})});
@@ -1007,7 +1147,7 @@ function render(ph){
   if(P.ewarp)drawEdge(tctx,ph,E);
   ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
   if(gl){renderGL(ph);ctx.drawImage(glc,0,0)}else{ctx.fillStyle=P.pal[0];ctx.fillRect(0,0,RW,RH);ctx.drawImage(tcv,0,0)}
-  if(P.trk>0&&P.tshow)drawTrack(ctx,ph,pieces);
+  if(P.trk>0&&P.tshow)drawWindows(ctx,ph,pieces);
   if(!P.ewarp)drawEdge(ctx,ph,E);
 }
 let clock=0,playing=true,last=performance.now(),dirty=true;
@@ -1027,7 +1167,7 @@ function frame(now){
 function rq(q){let v=q[5]?rf(q[5][0],q[5][1]):rf(q[1],q[2]);if(q[3]>=1)v=Math.round(v);else v=Math.round(v/q[3])*q[3];return +clamp(v,q[1],q[2]).toFixed(4)}
 function randFont(){if(!USERF[P.rfont]){P.rfont=pick(Object.keys(READ_FONTS).filter(n=>!USERF[n]));P.rax={}}P.tw=R()<.6?900:pick([400,500,700])}
 function randArrange(){
-  P.arr=wpick({fill:3,stack:1.4,stairs:1,grid:1,repeat:1.6,rings:.8,tumble:.9,column:.3,axis:1.6,fan:1.1,brick:1.2,panels:2.4,trail:1.7});
+  P.arr=wpick({fill:3,stack:1.4,stairs:1,grid:1,repeat:1.6,rings:.8,tumble:.9,column:.3,axis:1.6,fan:1.1,brick:1.2,panels:2.4,trail:1.7,details:1.8,ornament:1.8});
   P.marg=ri(20,60);P.lead=r2(0,.4);P.track=R()<.7?r2(-.02,.06):r2(.08,.3);P.span=r2(.7,1);P.salign=R()<.5?'left':'center';
   P.rows=P.arr==='rings'?ri(4,9):ri(5,16);P.rshift=r2(.1,.9);P.scroll=pick([0,1,1,-1,2]);
   if(P.arr==='column'){P.lead=r2(0,.15);P.track=0}
@@ -1037,12 +1177,14 @@ function randArrange(){
   P.axZig=R()<.5?r2(.1,.8):0;P.axLines=R()<.4;P.axFlip=R()<.3;
   if(P.arr==='axis'){P.lead=r2(0,.5);P.track=0}
   P.bkCols=ri(4,10);P.bkCrowd=r2(0,1);P.bkRot=r2(.3,.85);
-  randPanels();randTrail();
+  randPanels();randTrail();randDetails();randOrnament();
   P.fanS=r2(3,15);P.fanB=r2(-12,12);P.fanP=r2(.3,2);P.fanPv=ri(0,1);if(P.arr==='fan')P.lead=r2(0,.3);
 }
 function randPanels(){
   P.pnRows=ri(2,6);P.pnCols=ri(1,4);P.pnTorn=r2(.15,.75);P.pnFx=R()<.7?'mix':pick(PFX);P.pnStrip=r2(2.5,12);P.pnAmt=r2(.2,1);
   P.pnAcc=r2(.1,.5);P.pnInv=r2(.05,.45);P.pnZoom=r2(0,.6);P.pnJump=pick([0,2,3,4,4,6]);P.pnSeed=ri(1,999)}
+function randDetails(){const c=ri(2,5);P.dtCols=c;P.dtRows=clamp(Math.round(c*RH/Math.max(1,RW)*rf(.7,1.25)),1,9);P.dtFrom=R()<.75?'text':'all';P.dtZoom=r2(1.4,3.2);P.dtVary=r2(.1,.6);P.dtShots=ri(2,4);P.dtStay=r2(.2,.8);P.dtDrift=r2(.1,.6);P.dtOrd=pick(['random','random','wave','same']);P.dtSolid=r2(.1,.6);P.dtSeed=ri(1,999)}
+function randOrnament(){P.orSym=pick(Object.keys(OSYM));P.orMot=R()<.6?'one':'two';P.orN=r2(3,9);P.orOver=r2(-.05,.12);P.orSmall=r2(.4,.9);P.orA=R()<.4?0:ri(-45,45);P.orPoses=ri(3,5);P.orNext=R()<.75;P.orWave=r2(0,1);P.orTrav=pick([0,0,1,-1])}
 function randTrail(){P.trN=ri(20,64);P.trJit=R()<.75?r2(.15,1):0;P.trSz=r2(.95,1.5);P.trBend=r2(.2,1);P.trWave=r2(.5,2.4);P.trGap=r2(.3,1);P.trGrow=r2(-.3,1);P.trLean=r2(0,1);P.trFlow=pick([0,1,1,-1,2]);P.trSeed=ri(1,999)}
 function randSculpt(){
   P.unit=wpick({letter:3,word:1.2,line:.6});
@@ -1059,7 +1201,7 @@ function randFill(){
   if(P.ext&&R()<.35)P.ext=r2(1.5,3.5);P.extN=ri(3,10);
   P.crop=R()<(['grid','repeat'].includes(P.arr)?.35:.1)?r2(.3,1):0;P.cropR=r2(0,.5);
   P.lgrad=R()<.08?'fade':'off';P.dood=R()<.15?ri(3,14):0;P.doodW=r2(.4,1.4);
-  P.trk=R()<(P.arr==='panels'?.5:.06)?ri(4,18):0;P.trkJ=pick([4,8,8,12]);
+  P.trk=R()<(P.arr==='panels'?.3:.08)?ri(3,12):0;P.trkJ=pick([2,3,3,4]);P.trkS=r2(.12,.32);P.trkW=R()<.6?'mix':pick(['letter','flip','part']);
   P.ol=R()<.08?r2(1,4):0;P.fa=1;
 }
 function randBreak(i){
@@ -1116,16 +1258,17 @@ function randAll(){randFont();randArrange();randSculpt();randFill();randBreaks()
   if(P.rgb&&lum(hex2rgb(P.pal[0]))>.5)P.rgb=+(P.rgb*.6).toFixed(4);
   /* the user asked for it (2026-12-25): every fourth poster skips all the clean-up rules below, so any effects may meet on
      any arrangement. Only colour contrast (above) and no swaying letters in tiles / slab stacks still hold */
-  if(R()<WILD){if(P.arr==='panels'||P.arr==='trail')P.smo='none';return}
+  if(['details','ornament'].includes(P.arr)&&P.nCol>2)P.fmode=wpick({letter:2,word:1,line:1,mono:.6});
+  if(R()<WILD){if(WHOLE.includes(P.arr))P.smo='none';return}
   /* clean randomness: two breaks share one budget, and a broken title keeps its letters steady */
   /* complexity budget: a poster carries one or two strong ideas, not all of them at once */
-  const strong=[P.ls,P.crop>0,P.ext>1,['axis','fan','tumble','rings','column','brick','panels','trail'].includes(P.arr),P.flat>0,P.smear>0,P.dood>0,P.box!=='none'].filter(Boolean).length;
+  const strong=[P.ls,P.crop>0,P.ext>1,['axis','fan','tumble','rings','column','brick',...WHOLE].includes(P.arr),P.flat>0,P.smear>0,P.dood>0,P.box!=='none'].filter(Boolean).length;
   if(strong>=1&&R()<(P.arr==='brick'?.7:.45))P.brk[0].on=false;
   /* the letter wall is busy by itself: flat ink, few extras */
   if(P.arr==='brick'){P.rotj=Math.min(P.rotj,.2);P.jit=0;P.flat=0;P.crop=0;P.ext=0;P.smear=0;P.echoN=0;P.ghost='off';P.bleed=0;P.lgrad='off';P.dood=0;
     if(R()<.7)P.box='none';if(R()<.5)P.fmode='mono';P.brk.forEach(b=>{if(b.on)b.p[0]=+(b.p[0]*.5).toFixed(4)})}
   /* tiles and slab stacks are complete pictures: clean ink, a break only now and then, no swaying letters */
-  if(P.arr==='panels'||P.arr==='trail'){P.jit=0;P.rotj=0;P.flat=0;P.crop=0;P.ext=0;P.dood=0;P.ls=false;P.smear=0;P.echoN=0;P.ghost='off';P.bleed=0;P.ol=0;P.lgrad='off';P.box='none';P.swave=0;P.hvar=0;P.wvar=P.arr==='trail'?0:Math.min(P.wvar,.6);P.gsx=P.gsy=1;P.smo='none';
+  if(WHOLE.includes(P.arr)){P.jit=0;P.rotj=0;P.flat=0;P.crop=0;P.ext=0;P.dood=0;P.ls=false;P.smear=0;P.echoN=0;P.ghost='off';P.bleed=0;P.ol=0;P.lgrad='off';P.box='none';P.swave=0;P.hvar=0;P.wvar=P.arr==='panels'?Math.min(P.wvar,.6):0;P.gsx=P.gsy=1;P.smo='none';
     if(R()<.7)P.rgb=0;if(R()<.75)P.worn=0;P.brk.forEach((b,i)=>{if(i||R()<.8)b.on=false;else b.p[0]=+(b.p[0]*.5).toFixed(4)});if(P.arr==='trail'&&!USERF[P.rfont]){P.tw=900;if(['Instrument Serif','IBM Plex Mono','IBM Plex Sans'].includes(P.rfont)){P.rfont=pick(['Inter','Archivo Black','Anton','Unbounded','Rubik Mono One','Bricolage']);P.rax={}}} /* slabs need a heavy face */
     if(P.arr==='trail'&&P.nCol<4)setInks(pick(INKS.filter(q=>q[1].length>3)))}
   if(strong>=1){P.brk[1].on=false;P.brk[2].on=false}
@@ -1356,6 +1499,10 @@ function buildUI(){
     cRange(d,P,'pnAcc',0,1,.01,'Accent tiles');cRange(d,P,'pnInv',0,1,.01,'Inverted tiles');cRange(d,P,'pnZoom',0,1,.01,'Zoomed tiles');cRange(d,P,'pnSeed',1,999,1,'Tile seed')}
   if(P.arr==='trail'){cRange(d,P,'trN',6,260,1,'Slabs');cRange(d,P,'trJit',0,1.5,.01,'Messy');cRange(d,P,'trSz',.4,2.5,.01,'Letter size');cRange(d,P,'trBend',0,1.5,.01,'Bend');cRange(d,P,'trWave',.2,4,.01,'Curves');
     cRange(d,P,'trGap',0,1.6,.01,'Letter gap');cRange(d,P,'trGrow',-.8,1.5,.01,'Grow down');cRange(d,P,'trLean',0,1.5,.01,'Follow the bend');cRange(d,P,'trFlow',-4,4,1,'Color flow');cRange(d,P,'trSeed',1,999,1,'Path seed')}
+  if(P.arr==='details'){cRange(d,P,'dtCols',1,8,1,'Columns');cRange(d,P,'dtRows',1,10,1,'Rows');cSel(d,P,'dtFrom',DFROM,'Letters from');cRange(d,P,'dtZoom',.8,6,.05,'Zoom');cRange(d,P,'dtVary',0,1,.01,'Zoom contrast');
+    cRange(d,P,'dtShots',1,8,1,'Shots per loop');cRange(d,P,'dtStay',0,1,.01,'Stay on the letter');cRange(d,P,'dtDrift',0,1,.01,'Drift');cSel(d,P,'dtOrd',DORD,'Order');cRange(d,P,'dtSolid',0,1,.01,'Coloured cells');cRange(d,P,'dtSeed',1,999,1,'Cell seed')}
+  if(P.arr==='ornament'){cSel(d,P,'orSym',OSYM,'Symmetry',buildUI);cSel(d,P,'orMot',OMOT,'Motif');cRange(d,P,'orN',2,18,.1,'Letters across');cRange(d,P,'orOver',-.3,.4,.01,'Overlap');if(P.orSym==='chain')cRange(d,P,'orSmall',.3,1,.01,'Second size');
+    cRange(d,P,'orA',-45,45,1,'Angle');cRange(d,P,'orPoses',1,8,1,'Ornaments per loop');cChk(d,P,'orNext','Next letter each time');cRange(d,P,'orWave',0,1,.01,'Wave');cRange(d,P,'orTrav',-3,3,1,'Travel')}
   if(P.arr==='brick'){cRange(d,P,'bkCols',1,30,1,'Columns');cRange(d,P,'bkRot',0,1,.01,'Turned');cRange(d,P,'bkCrowd',0,1,.01,'Crowd at bottom')}
   if(P.arr==='fan'){cRange(d,P,'fanS',0,30,.1,'Fan spread');cRange(d,P,'fanB',-40,40,.1,'Tilt');cRange(d,P,'fanP',0,4,.01,'Perspective');cSel(d,P,'fanPv',[[0,'Grows to the right'],[1,'Grows to the left']],'Bands')}
   d.append(el('div',{className:'hint',textContent:'Fill stretches every line to the full width and the lines to the full height. Repeat and Rings run the title over and over; Scroll / Turn moves them by whole repeats per loop.'}));
@@ -1383,7 +1530,7 @@ function buildUI(){
   cRange(d,P,'crop',0,1.5,.01,'Crop in cell',buildUI);if(P.crop>0)cRange(d,P,'cropR',0,1,.01,'Turn / mirror');
   cRange(d,P,'ext',0,4,.01,'Extrude',buildUI);
   if(P.ext>0){cRange(d,P,'extA',0,360,1,'Extrude angle');cSel(d,P,'extM',EXTM,'Extrude color',buildUI);if(P.extM==='stripes')cRange(d,P,'extN',1,16,1,'Stripes');if(P.extM==='slabs'){cRange(d,P,'extN',2,30,1,'Slabs');cRange(d,P,'extB',-300,300,1,'Bend')}}
-  cRange(d,P,'trk',0,40,1,'Tracking marks',buildUI);if(P.trk>0)cRange(d,P,'trkJ',1,24,1,'Marks jumps')
+  cRange(d,P,'trk',0,40,1,'Windows',buildUI);if(P.trk>0){cSel(d,P,'trkW',WINS,'In the window');cRange(d,P,'trkS',.03,.5,.005,'Window size');cRange(d,P,'trkJ',1,24,1,'Window jumps')}
   cRange(d,P,'dood',0,40,1,'Symbols',buildUI);if(P.dood>0){cText(d,P,'syms','Symbol set');cRange(d,P,'doodW',.1,3,.01,'Symbol size')}
   cRange(d,P,'ol',0,8,.1,'Outline');
   cRange(d,P,'fa',.2,1,.01,'Opacity');
@@ -1959,8 +2106,8 @@ window.addEventListener('keydown',e=>{
 });
 setWall(!!P.wall);buildUI();
 const preload=[...Object.values(READ_FONTS).flatMap(f=>[300,400,500,700,900].map(w=>`${w} 30px ${f}`)),'500 30px "IBM Plex Mono"','400 30px "Inter"'];
-Promise.all(preload.map(f=>document.fonts.load(f).catch(()=>{}))).then(()=>{MW.clear();dirty=true});
-document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{MW.clear();dirty=true});
+Promise.all(preload.map(f=>document.fonts.load(f).catch(()=>{}))).then(()=>{(MW.clear(),clearShapes());dirty=true});
+document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{(MW.clear(),clearShapes());dirty=true});
 requestAnimationFrame(frame);
 /* full page:begin — H (or the Hide panels button) hides the panel and bars and scales the poster (or the wall) to the window;
    browser fullscreen where it exists. H, Esc, Show panels or a double click on the poster leave it. Self-contained. */
