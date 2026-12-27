@@ -1085,42 +1085,53 @@ function pickW(o){const e=Object.entries(o),t=e.reduce((a,x)=>a+x[1],0);let r=R(
 const lightGround=()=>{const [r,g,b]=hex2rgb(P.pal[0]);return .3*r+.59*g+.11*b>.5};
 
 const f2=v=>+v.toFixed(2);
-/* recipes: the four references + free mixes */
+/* log-uniform: small and large scales are equally likely */
+const lg=(a,b)=>Math.exp(rf(Math.log(a),Math.log(b)));
+/* free random: every parameter is rolled on its own over its useful range, no recipes; fixStrokes() only removes dead posters */
 function randSlot(i){
-  const r=pickW({free:3,dashes:2,bars:2,crosses:2,streaks:2,spikes:2,outlined:2,hatch:2,roses:2,pills:2,packed:2,shards:2}),s=mkSlot({on:i===0||R()<.4,ink:i});
-  s.lay=+pickW({0:6,1:2});s.caps=R()<.5?0:1;s.tpr=R()<.7?0:f2(rf(-1,1));s.tprj=R()<.8?0:f2(rf(.1,.6));s.sty=+pickW({0:7,1:1,2:1});s.edge=f2(rf(.05,.4));s.fat=R()<.75?.3:f2(rf(.3,.8));s.asp=R()<.8?1:f2(rf(.6,2));s.shape=pick([0,0,0,1,2,3]);
-  s.field=pickW({flow:4,vortex:2,radial:1,orbit:2,sweep:2,waves:2,constant:2,checker:1,letters:1});
-  s.D=ri(14,90);s.len=f2(rf(.4,1.4));s.wid=f2(rf(.05,.4));s.famt=f2(rf(.4,1.3));s.fsc=f2(rf(.8,4));
-  s.jit=R()<.7?0:f2(rf(.1,.6));s.rjit=R()<.75?0:f2(rf(.05,.4));s.gap=R()<.75?0:f2(rf(.1,.5));
-  s.msrc=+pickW({0:3,1:2,2:1,3:1,4:1,5:1,6:2,7:1,8:1});s.msc=f2(rf(.8,3));
-  s.modL=s.msrc?f2(rf(-.8,.8)):0;s.modW=s.msrc?f2(rf(-.9,.9)):0;
-  s.ang=pick([0,0,0,0,90,45,-45,30]);
-  s.mv=pick([0,0,0,1,-1]);s.spin=R()<.12?pick([-1,1]):0;s.morph=pick([0,1,1,1,2]);
-  s.cmode=nInk()>1?pick([0,0,1,1,2,3,4]):0;
-  if(r==='dashes'){Object.assign(s,{lay:0,shape:0,field:'flow',D:ri(45,95),len:f2(rf(.6,.95)),wid:f2(rf(.06,.16)),famt:f2(rf(.7,1.4)),fsc:f2(rf(1.2,3)),jit:0,gap:0,ang:0});
-    if(R()<.5){s.msrc=0;s.modL=s.modW=0}}
-  else if(r==='bars'){Object.assign(s,{lay:0,shape:0,field:pick(['sweep','orbit','radial','waves']),D:ri(12,28),len:f2(rf(.8,.98)),wid:f2(rf(.18,.4)),famt:f2(rf(.6,1)),jit:0,rjit:0,gap:0,msrc:pick([2,4,1]),modW:f2(rf(.5,.9)),modL:0});
-    if(s.field==='sweep')s.famt=f2(rf(.5,1.5))}
-  else if(r==='crosses'){Object.assign(s,{lay:0,shape:1,field:'constant',D:ri(18,40),len:f2(rf(1,1.3)),wid:f2(rf(.1,.18)),jit:0,rjit:0,gap:0,ang:0,msrc:R()<.65?6:1,msc:f2(rf(1.5,3)),modW:f2(rf(.85,.95)),modL:f2(rf(0,.2))});
-    if(lightGround()&&nInk()>=2&&R()<.65)s.cmode=5}
-  else if(r==='streaks'){Object.assign(s,{lay:2,field:'flow',famt:f2(rf(1.5,3)),fsc:f2(rf(.3,.9)),D:ri(50,140),len:f2(rf(1.5,7)),wid:f2(rf(.75,1)),jit:f2(rf(.3,.8)),gap:f2(rf(.05,.35)),cmode:nInk()>1?1:0})}
-  else if(r==='spikes'){Object.assign(s,{lay:0,shape:0,field:pick(['flow','flow','vortex']),famt:f2(rf(.8,1.3)),fsc:f2(rf(1.2,2.5)),D:ri(28,55),len:f2(rf(1.6,2.6)),wid:f2(rf(.14,.24)),jit:f2(rf(.5,.9)),rjit:f2(rf(.08,.25)),gap:f2(rf(.15,.45)),tpr:pick([1,-1]),tprj:f2(rf(0,.15)),msrc:R()<.5?5:0,modL:f2(rf(.2,.5)),modW:0,cmode:nInk()>1?1:0})}
-  else if(r==='outlined'){Object.assign(s,{lay:+pick([0,1]),shape:0,caps:1,sty:2,edge:f2(rf(0,.25)),field:'flow',famt:f2(rf(.5,1)),fsc:f2(rf(.8,2)),D:ri(16,26),len:f2(rf(1.8,2.6)),wid:f2(rf(.5,.7)),fat:.4,asp:1,jit:f2(rf(.4,.8)),rjit:f2(rf(.03,.12)),gap:0,tpr:0,tprj:0,msrc:5,modL:f2(rf(.2,.4)),modW:f2(rf(0,.2)),cmode:0})}
-  else if(r==='hatch'){Object.assign(s,{lay:2,hat:1,field:'flow',famt:f2(rf(.6,1.4)),fsc:f2(rf(.3,.9)),ang:pick([90,90,0,75]),D:ri(6,12),len:f2(rf(2,6)),wid:f2(rf(.86,.95)),jit:f2(rf(.1,.3)),gap:0,hd:f2(rf(2.5,5)),hsl:f2(rf(.2,.6)),hw:f2(rf(.45,.6)),cmode:nInk()>1&&R()<.5?1:0})}
-  else if(r==='roses'){Object.assign(s,{lay:2,hat:1,field:pick(['vortex','vortex','orbit']),famt:f2(rf(.2,.8)),fsc:f2(rf(1,3)),D:ri(22,40),len:f2(rf(1.5,5)),wid:f2(rf(.85,1)),jit:f2(rf(.1,.4)),gap:f2(rf(0,.25)),hd:f2(rf(1.6,3)),hsl:f2(rf(0,.12)),hw:f2(rf(.35,.5)),cmode:0})}
-  else if(r==='pills'){Object.assign(s,{lay:0,shape:0,caps:0,sty:0,field:'constant',ang:0,fat:1,asp:f2(rf(1.6,2.4)),D:ri(32,60),len:f2(rf(.55,.9)),wid:f2(rf(.55,.75)),jit:0,rjit:0,gap:f2(rf(0,.15)),msrc:1,msc:f2(rf(2,4)),modL:f2(rf(.8,1)),modW:f2(rf(.2,.45)),tpr:0,tprj:0,cmode:nInk()>1?1:0})}
-  else if(r==='packed'){Object.assign(s,{lay:1,shape:0,caps:1,sty:0,field:pick(['vortex','flow','orbit']),famt:f2(rf(.8,1)),fsc:f2(rf(1,2.5)),D:ri(24,40),len:f2(rf(.8,.95)),wid:f2(rf(.35,.5)),fat:.55,asp:1,jit:f2(rf(.05,.2)),rjit:0,gap:f2(rf(0,.1)),msrc:5,modL:f2(rf(.3,.5)),modW:f2(rf(0,.3)),tpr:0,tprj:0})}
-  else if(r==='shards'){Object.assign(s,{lay:0,shape:0,caps:1,sty:1,edge:f2(rf(.25,.5)),field:'facets',famt:f2(rf(.7,1.1)),fsc:f2(rf(.6,1.3)),D:ri(16,26),len:f2(rf(2,3)),wid:f2(rf(.3,.45)),fat:.3,asp:1,jit:f2(rf(.5,.9)),rjit:f2(rf(0,.08)),gap:0,tpr:pick([1,-1]),tprj:f2(rf(0,.3)),gap:f2(rf(.1,.3)),msrc:5,modL:f2(rf(.3,.6)),modW:f2(rf(.2,.5)),cmode:0})}
+  const s=mkSlot({on:i===0||R()<.4,ink:ri(0,Math.max(0,nInk()-1))}),st=(s.lay=+pickW({0:5,1:2,2:3}))===2;
+  s.hat=st&&R()<.45?1:0;
+  s.D=Math.round(st?(s.hat?lg(6,42):lg(22,135)):lg(10,92));
+  s.len=f2(st?lg(.8,7):R()<.6?rf(.5,1.1):rf(1.1,s.D<60?2.8:1.6));s.wid=f2(st?rf(s.hat?.75:.4,1):lg(.07,.6));
+  s.shape=st?0:pick([0,0,0,0,1,2,3]);s.caps=R()<.5?0:1;s.fat=R()<.6?.3:f2(rf(.3,.9));s.asp=R()<.75?1:f2(rf(.6,2.4));
+  s.tpr=R()<.65?0:f2(rf(-1,1));s.tprj=R()<.75?0:f2(rf(.1,.6));s.sty=+pickW({0:5,1:2,2:2});s.edge=f2(rf(0,.5));
+  s.hd=f2(rf(1.4,5));s.hsl=R()<.3?0:f2(rf(.05,.6));s.hw=f2(rf(.35,.6));
+  s.field=pickW({flow:4,vortex:3,radial:2,orbit:2,sweep:2,waves:2,constant:2,checker:1,letters:1,facets:2});
+  s.famt=f2(st?rf(.2,3):rf(.4,1.5));s.fsc=f2(st?rf(.3,2.2):rf(.6,4));
+  s.jit=R()<(st?.2:.55)?0:f2(rf(.1,.85));s.rjit=R()<.7?0:f2(rf(.03,.4));s.gap=R()<.6?0:f2(rf(.05,.5));
+  s.msrc=+pickW({0:3,1:3,2:1,3:1,4:1,5:3,6:2,7:1,8:1});s.msc=f2(rf(.8,4));
+  s.modL=s.msrc?f2(rf(-.9,.9)):0;s.modW=s.msrc?f2(rf(-.9,.9)):0;
+  s.ang=pick([0,0,0,0,90,90,45,-45,30,75]);
   if(['radial','orbit','vortex'].includes(s.field)&&R()<.6){s.cx=f2(rf(-.3,.3));s.cy=f2(rf(-.35,.35))}
-  if(s.cmode===5&&!lightGround())s.cmode=1;
-  P.slots[i]=s;
+  s.mv=pick([0,0,0,1,-1]);s.spin=R()<.12?pick([-1,1]):0;s.morph=pick([0,1,1,1,2]);
+  s.cmode=nInk()>1?+pickW({0:3,1:5,2:2,3:2,4:2,5:lightGround()?2:0}):0;
+  P.slots[i]=s;fixStrokes();
 }
-function randStrokes(){randSlot(0);randSlot(1);P.comb=pick([0,0,0,0,lightGround()?1:0,lightGround()?1:0,2,3]);P.csz=f2(rf(.1,.8));P.seed=ri(1,99999)}
+/* visibility only: no hairlines, no single-colour blobs, and Strokes 2 must not cover Strokes 1 */
+function fixStrokes(){
+  P.slots.forEach((s,i)=>{
+    const st=s.lay===2;
+    if(!st)s.wid=f2(Math.max(s.wid,s.D*.0014));
+    if(s.cmode===5&&(!lightGround()||nInk()<2||(!st&&s.len>1.3)))s.cmode=nInk()>1?1:0;
+    const flat=nInk()<2||s.cmode===0;
+    if(flat&&!st&&s.sty===0&&s.len*Math.min(s.wid,s.len*s.fat)>.42)s.sty=pick([1,2]);
+    if(flat&&st&&!s.hat&&s.sty===0&&s.wid>.8){s.wid=f2(rf(.45,.75));if(!s.gap)s.gap=f2(rf(.1,.35))}
+    if(i===1&&s.on&&P.slots[0].on&&P.comb===0&&P.tmode!=='swap'&&st&&!s.hat&&s.wid>.5&&s.gap<.35)s.gap=f2(rf(.35,.65));
+  });
+}
+function randStrokes(){randSlot(0);randSlot(1);P.comb=pick([0,0,0,0,lightGround()?1:0,lightGround()?1:0,2,3]);P.csz=f2(rf(.1,.8));P.seed=ri(1,99999);fixStrokes();fixText()}
+/* strokes that live only inside the letters need big letters, no solid fill on top and few holes */
+const INSIDE=['window','swap'],BIG_TPL=['giant','cells','vertical','axis','bleed','stack'];
+function fixText(){
+  if(P.tmode==='swap'){P.slots[1].on=true;if(P.comb===2)P.comb=0}
+  if(INSIDE.includes(P.tmode)){P.tfill='none';if(!BIG_TPL.includes(P.tpl))P.tpl=pick(BIG_TPL);
+    P.slots.forEach(s=>{s.gap=Math.min(s.gap,.2);s.wid=Math.max(s.wid,.25);s.modW=Math.max(s.modW,-.4);if(s.lay!==2&&s.D<24)s.D=ri(24,50)})}
+}
 function randText(){
   P.tmode=pickW({none:2,thick:5,long:2,rotate:2,align:3,swap:2,dense:1,invert:2,knock:1,window:1,push:2,glass:2,lglass:2});P.tdisp=+(.4+Math.random()*.7).toFixed(2);P.tfrost=GLASS_K.includes(P.tmode)&&Math.random()<.4?+(.2+Math.random()*.5).toFixed(2):0;
   P.tamt=f2(rf(.35,1));P.tblur=R()<.3?ri(1,3):pick([0,1]);
   P.tfill=P.tmode==='none'&&!P.slots.some(s=>s.on&&s.msrc===6)?'solid':(R()<.8?'none':'solid');P.tsrc=R()<.15?'all':'big';
-  if(P.tmode==='swap'){P.slots[1].on=true;if(P.comb===2)P.comb=0}
+  fixText();
 }
 
 function randWarp(i){
@@ -1155,6 +1166,7 @@ function randLayout(){
   P.cols=pick([4,6,6,8,8,12]);P.rows=pick([6,8,12,12,16]);P.margin=ri(22,60);P.gutter=ri(6,22);
   P.rcase=pick(['none','upper','upper','lower']);P.band=R()<.1;P.rblend='source-over';
   applyType();
+  if(INSIDE.includes(P.tmode)&&!BIG_TPL.includes(P.tpl)){P.tmode='none';P.tfill='solid'}
 }
 function randRMotion(){P.rmo=R()<.35?'none':pick(Object.keys(RMOTION));P.rmoAmt=+rf(.25,1).toFixed(2);P.rmoSpd=ri(1,3)}
 function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
@@ -1170,6 +1182,7 @@ function randColors(){
   P.ovs=f2(rf(.01,.06));P.ova=ri(0,359);P.ovr=pick([0,0,90,45,60]);
   P.slots.forEach(s=>{if(nInk()<2)s.cmode=0;else if(R()<.5&&s.cmode!==5)s.cmode=pick([0,1,1,2,3,4]);if(s.cmode===5&&!lightGround())s.cmode=1});
   if(P.comb===1&&!lightGround())P.comb=0;
+  fixStrokes();
 }
 function randAll(){randLayout();randRMotion();randColors();randStrokes();randWarps();randText();
   if(P.tmode!=='none'&&P.tfill==='none'&&(['window','thick','push','align'].includes(P.tmode)||R()<.75))P.tpl=pick(['giant','giant','giant','cells','vertical','axis','bleed','stack'])}

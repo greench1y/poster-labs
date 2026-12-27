@@ -139,7 +139,7 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
     <div id="top">
       <div class="logo"><a class="home" href="../index.html" title="All labs"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></a>Grid Lab</div>
       <button id="bAll" title="Randomize everything except text and format">Random <kbd>R</kbd></button>
-      <button id="bTil" title="Randomize the tile layers (recipes after the references)">Tiles <kbd>G</kbd></button>
+      <button id="bTil" title="Randomize the tile layers (free random: shapes, grid, look, colour, motion)">Tiles <kbd>G</kbd></button>
       <button id="bWarp" title="Randomize the space warps">Space <kbd>W</kbd></button>
       <button id="bTxt" title="Randomize the text × tiles interaction">Text <kbd>T</kbd></button>
       <button id="bLay" title="Randomize the readable layout">Layout <kbd>L</kbd></button>
@@ -1089,55 +1089,40 @@ const lightGround=()=>{const [r,g,b]=hex2rgb(P.pal[0]);return .3*r+.59*g+.11*b>.
 
 const f2=v=>+v.toFixed(2);
 
-/* recipes: one per reference, each returns [Tiles 1, Tiles 2 | null] overrides and a matching palette / text mode */
-const palIx=n=>PALETTES.findIndex(p=>p[0]===n);
-const RECIPES={
- glyphs:{pal:'Glyph night',f:()=>[{shp:[0,1,2,3,4,5,8,10,15,19,20,25],D:ri(4,8),lv:3,split:f2(rf(.5,.68)),rot:1,n:ri(3,5),w:f2(rf(.4,.7))},null]},
- bubbles:{pal:'Confetti',f:()=>{const a={shp:pick([[1],[1],[1,2],[1,16]]),D:ri(3,7),lv:4,split:f2(rf(.55,.75)),rot:0,size:f2(rf(.85,1)),cmode:1,msrc:1,mQ:f2(rf(0,.3))};
-   return [a,R()<.6?{shp:[1],D:ri(10,24),lv:pick([0,1,2]),split:.4,rot:0,size:f2(rf(.5,.9)),cmode:1,op:f2(rf(.55,.85)),blend:pick([0,1]),drop:f2(rf(.2,.6))}:null]}},
- letterpress:{pal:'Letterpress',f:()=>[{shp:[1,0,7,15,20,9],n:pick([2,3,4]),D:ri(16,28),lv:1,split:f2(rf(.2,.45)),gap:f2(rf(.04,.1)),rot:1,cmode:1,w:.5,pick:R()<.3?2:0,band:pick([0,0,2])},null],grain:true},
- pop:{pal:'Pop tiles',f:()=>[{shp:[12,11,10,24,17,8,3,6,22,7,21,9],D:ri(4,7),lv:3,split:f2(rf(.5,.65)),band:1,n:ri(3,5),w:f2(rf(.45,.6)),sty:4,lw:f2(rf(.15,.3)),border:1,gap:f2(rf(.05,.1)),rot:1,cmode:1,tbg:R()<.5?1:0},null]},
- marble:{pal:'Marbling',f:()=>[{shp:pick([[10],[9],[10,9]]),D:ri(7,13),lv:0,band:1,n:ri(3,5),w:.5,rd:f2(rf(.4,.8)),gap:f2(rf(.06,.12)),rot:0,cmode:1},null],warp:'noise'},
- patchwork:{pal:'Gouache',f:()=>[{shp:[22,21,8,13,15,17,6,20],pick:1,cmode:2,tbg:3,nz:ri(5,8),zsc:f2(rf(.8,1.6)),D:ri(24,44),lv:0,n:ri(2,3),w:f2(rf(.45,.6)),rot:pick([0,4,3]),size:f2(rf(.7,.95))},null]},
- stripes:{pal:'Wendy',f:()=>[{shp:[7,7,8,6],D:ri(5,9),asp:f2(rf(1.6,2.8)),lv:R()<.5?0:1,split:.4,n:ri(3,6),w:.5,rot:pick([2,3,0]),pick:1,cmode:1,tbg:R()<.5?1:0,band:pick([0,2])},null],text:'invert'},
- pixelmap:{pal:'Pixel map',f:()=>{const D=ri(45,70);return [{shp:[0],D,lv:0,cmode:2,nz:ri(5,8),zsc:f2(rf(1,2)),msrc:1,msc:f2(rf(1.5,3)),mD:f2(rf(.6,1)),border:2,lw:.12},
-   {shp:[13,19,20,14],D,lv:0,w:.1,cmode:1,rot:1,drop:f2(rf(.4,.7)),size:f2(rf(.7,1))}]}},
- glitch:{pal:'Glitch',f:()=>[{shp:[15,22,0],D:ri(50,80),pick:1,cmode:2,nz:ri(4,7),zsc:f2(rf(1,2)),n:pick([2,3]),w:.6,lv:0},
-   R()<.6?{shp:[0,7],D:ri(8,14),lv:1,split:.4,cmode:1,n:ri(3,6),msrc:1,mD:f2(rf(.6,1)),drop:f2(rf(.2,.5)),rot:2}:null],warp:'pixel'},
- ellipse:{pal:'Ellipse',f:()=>[{shp:[1],D:ri(7,12),asp:f2(rf(1.6,2.6)),sx:f2(rf(1,3)),sy:f2(rf(0,1.2)),lv:0,cmode:1,tbg:4,gap:f2(rf(0,.05)),size:f2(rf(.92,1)),rot:0},null]},
- pills:{pal:'Sleepwalker',f:()=>[{shp:[23,1,23],D:ri(28,46),asp:f2(rf(1.4,2.4)),lv:0,cmode:1,soft:f2(rf(.2,.6)),drop:f2(rf(.35,.6)),msrc:pick([1,3]),mD:f2(rf(.5,1)),msc:f2(rf(1.5,3)),blend:1,rot:0},null],grain:true},
- bokeh:{pal:'Bokeh',f:()=>[{shp:[1],D:ri(30,55),lv:1,split:.3,cmode:1,soft:f2(rf(.15,.5)),sty:pick([0,3]),blend:2,op:f2(rf(.6,.9)),msrc:5,mS:f2(rf(.2,.5)),rot:0},
-   R()<.5?{shp:[1],D:ri(14,22),lv:0,cmode:1,soft:.6,sty:3,blend:2,op:.35,drop:.5,rot:0}:null],text:'pixel'},
- digressing:{pal:'Digressing',f:()=>{const D=ri(36,56);return [{shp:[6,15,5,0,18],D,lv:1,split:.3,sty:2,cmode:1,n:ri(2,4),rot:1,size:f2(rf(.8,1)),drop:.1},
-   {shp:[0,1,6,15,3],D,lv:0,sty:4,lw:.15,border:1,tbg:1,cmode:1,rot:1,size:f2(rf(.55,.8)),n:2}]},text:'swap'},
- mosaic:{pal:'Mosaic',f:()=>[{shp:[1,13,16,7,15,0],pick:1,cmode:2,nz:ri(6,9),zsc:f2(rf(1,2)),D:ri(30,48),lv:0,n:pick([3,4]),w:f2(rf(.4,.6)),size:f2(rf(.8,.95)),msrc:1,mD:f2(rf(.3,.7)),msc:f2(rf(1.5,2.5))},null]},
-};
-/* free mix: a random subset of the library */
-function freeSlot(i){
-  const k=ri(1,5),all=[...SHAPES.keys()].filter(v=>v!==25||R()<.3),shp=[];while(shp.length<k){const v=pick(all);if(!shp.includes(v))shp.push(v)}
-  return {shp,D:ri(4,40),asp:R()<.8?1:f2(rf(.5,2.5)),lv:pick([0,1,2,3,3]),split:f2(rf(.35,.7)),rot:pick([0,1,1,1,2,3,4,5]),
-    n:ri(2,6),w:f2(rf(.3,.7)),size:R()<.6?1:f2(rf(.6,.95)),gap:R()<.7?0:f2(rf(.04,.15)),rd:R()<.8?0:f2(rf(.2,.8)),
-    sty:+pickW({0:7,1:1,2:1,3:1,4:2}),lw:f2(rf(.1,.4)),band:+pickW({0:3,1:2,2:1}),cmode:nInk()>1?pick([0,1,1,2,3,4,6]):0,
-    pick:+pickW({0:5,1:2,2:1,3:1,4:1,7:1}),tbg:R()<.75?0:pick([1,2,3]),border:R()<.8?0:pick([1,2]),
-    msrc:+pickW({0:3,1:3,2:1,3:1,4:1,5:1,6:1,7:1}),msc:f2(rf(1,3)),mS:R()<.6?0:f2(rf(-.6,.6)),mQ:R()<.6?0:f2(rf(-.4,.4)),
-    drop:R()<.7?0:f2(rf(.1,.5)),mD:R()<.7?0:f2(rf(.3,1)),nz:ri(3,8),zsc:f2(rf(.8,2))};
+/* free random: every parameter is rolled on its own over its useful range, no recipes; fixTiles() only removes dead posters */
+function freeSlot(){
+  const D=R()<.35?ri(3,9):R()<.65?ri(10,34):ri(35,75),lvMax=D<=9?4:D<=20?2:D<=40?1:0,lv=R()<.35?0:ri(0,lvMax);
+  const k=R()<.25?1:R()<.7?ri(2,5):ri(6,12),all=[...SHAPES.keys()].filter(v=>v!==25||R()<.4),shp=[];while(shp.length<k){const v=pick(all);if(!shp.includes(v))shp.push(v)}
+  return {shp,D,lv,split:f2(rf(.3,.75)),lay:R()<.85?0:1,asp:R()<.7?1:f2(R()<.3?rf(.45,.9):rf(1.1,3)),
+    sx:R()<.85?0:f2(rf(.4,3)),sy:R()<.9?0:f2(rf(.3,2)),ang:R()<.85?0:pick([45,-45,30,-30,15,-15]),
+    pick:+pickW({0:5,1:3,2:1,3:1,4:1,5:1,6:1,7:1}),rot:+pickW({0:3,1:5,2:1,3:1,4:1,5:1,6:1,7:1}),
+    n:ri(2,D>30?3:6),w:f2(rf(.12,.85)),size:R()<.5?1:f2(rf(.55,.98)),gap:R()<.6?0:f2(rf(.03,.22)),rd:R()<.7?0:f2(rf(.2,1)),
+    sty:+pickW({0:6,1:1,2:2,3:1,4:2}),lw:f2(rf(.1,.45)),soft:R()<.85?0:f2(rf(.1,.6)),op:R()<.85?1:f2(rf(.55,.95)),
+    blend:+pickW({0:7,1:1,2:1,3:1}),band:+pickW({0:3,1:3,2:1}),
+    cmode:+pickW({0:1,1:5,2:4,3:2,4:1,5:1,6:1,7:1,8:1}),tbg:R()<.65?0:pick([1,2,3,4]),border:R()<.75?0:pick([1,2]),
+    msrc:+pickW({0:3,1:4,2:1,3:1,4:1,5:2,6:1,7:1,8:1}),msc:f2(rf(.8,3.5)),mS:R()<.55?0:f2(rf(-.7,.7)),mQ:R()<.55?0:f2(rf(-.5,.5)),
+    drop:R()<.6?0:f2(rf(.1,.55)),mD:R()<.6?0:f2(rf(-.9,.9)),nz:ri(2,9),zsc:f2(rf(.6,2.4))};
 }
 function randSlotMotion(s){s.mo=+pickW({0:5,1:2,2:1,3:1,4:1,5:1,6:1,7:1});s.cyc=ri(1,2);s.mv=pick([0,0,0,0,1,-1]);s.zdr=R()<.3}
 function randSlot(i){
-  const s=mkSlot(Object.assign(freeSlot(i),{on:true,ink:i}));randSlotMotion(s);P.slots[i]=s;
+  const s=mkSlot(Object.assign(freeSlot(),{on:true,ink:ri(0,Math.max(0,nInk()-1))}));randSlotMotion(s);P.slots[i]=s;fixTiles();
 }
-let lastRecipe='free';
 function randTiles(){
-  const keys=Object.keys(RECIPES),name=R()<.2?'free':pick(keys);lastRecipe=name;
-  if(name==='free'){randSlot(0);if(R()<.35)randSlot(1);else P.slots[1].on=false}
-  else{const rc=RECIPES[name],[a,b]=rc.f();
-    P.slots[0]=mkSlot(Object.assign({ink:0},a));randSlotMotion(P.slots[0]);
-    if(b){P.slots[1]=mkSlot(Object.assign({ink:1},b));randSlotMotion(P.slots[1]);P.slots[1].mv=P.slots[0].mv}else P.slots[1].on=false;
-    if(R()<.7){setPalette(PALETTES[palIx(rc.pal)]);P.grain=rc.grain?f2(rf(.15,.35)):0}
-    if(rc.warp&&R()<.7){P.warps[0]=mkWarp(rc.warp,true);P.warps[0].p=WARPS[rc.warp].ps.map(rq);P.warps[0].sp=pick([0,1])}
-    if(rc.text){P.tmode=rc.text;P.tfill=rc.text==='invert'?'solid':'none'}
-  }
-  P.seed=ri(1,99999);fixText();fixBlend();
+  randSlot(0);
+  if(R()<.4){randSlot(1);if(R()<.4){const [a,b]=P.slots;Object.assign(b,{D:a.D,asp:a.asp,lay:a.lay,ang:a.ang,sx:a.sx,sy:a.sy,mv:a.mv,lv:Math.min(a.lv,b.lv)})}}
+  else P.slots[1].on=false;
+  P.seed=ri(1,99999);fixText();fixBlend();fixTiles();
+}
+/* visibility only: shapes must differ from what is under them, and Tiles 2 must not cover Tiles 1 */
+function fixTiles(){
+  const inks=P.pal.slice(1,1+nInk()).map(c=>c.toLowerCase()),one=new Set(inks).size<2,lc=(P.lc||P.txt).toLowerCase();
+  P.slots.forEach((s,i)=>{
+    if(one&&s.tbg>0&&s.tbg<4)s.tbg=0;
+    if(s.tbg===4&&inks.includes(lc)&&(one||s.cmode===0))s.tbg=0;
+    if((one||s.cmode===0)&&s.band===0&&!s.tbg&&s.shp.every(v=>v===0)&&s.size>.93&&s.gap<.05&&s.drop<.15&&s.sty!==1)s.gap=f2(rf(.08,.22));
+    if(s.msrc===6&&!s.mS&&!s.mQ&&!s.mD)s.mS=pick([-.6,.6]);
+    if(i===1&&s.on&&P.slots[0].on&&!INSIDE.includes(P.tmode)){s.tbg=0;if(s.drop<.3)s.drop=f2(rf(.3,.65))}
+  });
 }
 function randText(){
   P.tmode=pickW({none:2,pixel:3,pixout:1,swap:2,finer:3,coarser:2,grow:2,turn:2,ink:2,invert:2,knock:1,window:1,push:1,glass:2,lglass:2});P.tdisp=+(.4+Math.random()*.7).toFixed(2);P.tfrost=GLASS_K.includes(P.tmode)&&Math.random()<.4?+(.2+Math.random()*.5).toFixed(2):0;
@@ -1145,10 +1130,14 @@ function randText(){
   P.tfill=P.tmode==='none'&&!P.slots.some(s=>s.on&&s.msrc===6)?'solid':(R()<.85?'none':'solid');P.tsrc=R()<.15?'all':'big';
   fixText();
 }
+const INSIDE=['pixel','window','swap'],BIG_TPL=['giant','cells','vertical','axis','bleed','stack'];
 function fixText(){
-  if(P.tmode==='swap'&&!P.slots[1].on){P.slots[1]=mkSlot(Object.assign(freeSlot(1),{on:true,ink:1,D:P.slots[0].D}));randSlotMotion(P.slots[1])}
+  if(P.tmode==='swap'&&!P.slots[1].on){P.slots[1]=mkSlot(Object.assign(freeSlot(),{on:true,ink:1,D:P.slots[0].D}));randSlotMotion(P.slots[1])}
   if(P.tmode==='coarser')P.slots.forEach(s=>{if(s.lv<1)s.lv=2});
   fitTextTiles();
+  /* tiles that live only inside the letters need big letters, no solid fill on top and few holes */
+  if(INSIDE.includes(P.tmode)){P.tfill='none';if(!BIG_TPL.includes(P.tpl))P.tpl=pick(BIG_TPL);
+    P.slots.forEach(s=>{s.drop=Math.min(s.drop,.2);s.mD=clamp(s.mD,-.3,.3);if(s.op<.8)s.op=1;s.size=Math.max(s.size,.8);s.mS=Math.max(s.mS,0);if(s.mo===5)s.mo=0;if(s.sty===3)s.sty=0})}
   /* folding warps scramble which tile sits over which letter: keep only gentle ones with tile-level text modes */
   if(CELLMODES.includes(P.tmode))P.warps.forEach(w=>{if(w.on&&!['noise','wave','ripple','lens','swirl','perspective'].includes(w.type))w.on=false});
 }
@@ -1187,6 +1176,7 @@ function randLayout(){
   P.cols=pick([4,6,6,8,8,12]);P.rows=pick([6,8,12,12,16]);P.margin=ri(22,60);P.gutter=ri(6,22);
   P.rcase=pick(['none','upper','upper','lower']);P.band=R()<.1;P.rblend='source-over';
   applyType();
+  if(INSIDE.includes(P.tmode)&&!BIG_TPL.includes(P.tpl)){P.tmode='none';P.tfill='solid'}
 }
 function randRMotion(){P.rmo=R()<.35?'none':pick(Object.keys(RMOTION));P.rmoAmt=+rf(.25,1).toFixed(2);P.rmoSpd=ri(1,3)}
 function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
@@ -1242,7 +1232,7 @@ function randColors(){
     for(let i=1;i<n;i++)c.push(hsl((h+ri(60,300)+i*ri(30,100))%360,ri(60,100),dark?ri(55,70):ri(30,52)));
     P.pal=[0,1,2,3,4,5,6,7].map(i=>c[i%n]);P.nCol=n;P.txt=dark?'#f4f4f4':'#111111';P.acc=c[1];P.lc=P.txt}
   P.cyc=R()<.1?pick([-1,1]):0;P.grain=R()<.2?f2(rf(.1,.4)):0;
-  fixBlend();P.slots.forEach(s=>{if(nInk()<2&&[1,2,3,4,5,6,7,8].includes(s.cmode))s.cmode=0;else if(nInk()>1&&s.cmode===0&&R()<.5)s.cmode=pick([1,1,2,3])});
+  fixBlend();P.slots.forEach(s=>{if(nInk()<2&&[1,2,3,4,5,6,7,8].includes(s.cmode))s.cmode=0;else if(nInk()>1&&s.cmode===0&&R()<.5)s.cmode=pick([1,1,2,3])});fixTiles();
 }
 function fixBlend(){const lg=lightGround();P.slots.forEach(s=>{if(s.blend===2&&lg)s.blend=0;if(s.blend===1&&!lg)s.blend=0})}
 function randAll(){randLayout();randRMotion();randColors();randWarps();randText();randTiles();fixBlend();

@@ -133,7 +133,7 @@ canvas#wall{max-width:100%;max-height:100%;display:none}
   <div id="stage">
     <div id="top">
       <div class="logo"><a class="home" href="../index.html" title="All labs"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></a>Dots Lab</div>
-      <button id="bAll" title="A random hybrid: dots, colors, ground and text taken from different reference recipes">Random <kbd>R</kbd></button>
+      <button id="bAll" title="Random poster: dots, colors, ground, labels and text are all drawn independently">Random <kbd>R</kbd></button>
       <button id="bDots" title="Randomize dot layers A and B">Dots <kbd>D</kbd></button>
       <button id="bTxt" title="Randomize the text × dots interaction">Text <kbd>T</kbd></button>
       <button id="bLay" title="Randomize the readable layout">Layout <kbd>L</kbd></button>
@@ -1210,11 +1210,17 @@ function frame(now){
 /* ================= randomizers ================= */
 function rq(q){let v=q[5]?rf(q[5][0],q[5][1]):rf(q[1],q[2]);if(q[3]>=1)v=Math.round(v);else v=Math.round(v/q[3])*q[3];return +clamp(v,q[1],q[2]).toFixed(4)}
 const f2=v=>+v.toFixed(2);
+const lg=(a,b)=>Math.exp(rf(Math.log(a),Math.log(b)));
 /* one dot layer; o overrides fields, field params (o.p as {index:value}) and anything else */
 function randLayer(i,o={}){
   const field=o.field||pick(['grid','grid','grid','cells','cloud','scatter','scatter','confetti','letters','radial','path']),d=FIELDS[field];
   const L=mkLayer(field,{op:ri(0,d.ops.length-1),p:d.ps.map(rq)});
-  L.size=f2(rf(.85,1.15));
+  /* counts are log-uniform, sizes follow them, so few huge and many tiny dots are equally likely */
+  if(field==='grid')L.p[0]=Math.round(lg(2,34));
+  else if(field==='cells')L.p[0]=Math.round(lg(2,22));
+  else if(field==='scatter'){L.p[0]=Math.round(lg(5,240));L.p[1]=+clamp(rf(.25,.62)/Math.sqrt(L.p[0]),.01,.3).toFixed(3)}
+  else if(field==='path'){L.p[0]=Math.round(lg(4,40));L.p[1]=+clamp(rf(.4,.95)/L.p[0],.018,.2).toFixed(3)}
+  L.size=f2(rf(.75,1.2));
   L.sm=pick(['field','field','field','field','random','radial','rows','wave','grad','picture']);L.sv=f2(L.sm==='picture'?rf(.6,1):rf(-.8,.9));
   L.look=pick(['flat','flat','flat','flat','flat','sphere','riso','riso','water','water','ring','foil','window']);
   L.soft=R()<.2?f2(rf(.3,.9)):0;L.sdv=L.soft&&R()<.5?f2(rf(.3,1)):0;L.tex=f2(rf(.3,.9));L.stroke=f2(rf(.1,.4));L.lens=R()<.5?1:f2(rf(1.5,3));
@@ -1266,7 +1272,7 @@ if(typeof randAll==='function'){const ra0=randAll;randAll=function(...a){const r
 function randRMotion(){P.rmo=R()<.45?'none':pick(Object.keys(RMOTION));P.rmoAmt=f2(rf(.25,1));P.rmoSpd=ri(1,3)}
 function randBg(){P.bg=pick(['flat','flat','flat','flat','blobs','photo','photo']);P.photo=randPhoto();P.pblur=R()<.5?0:f2(rf(.2,.9));
   P.pzoom=f2(rf(1,1.5));P.ppx=f2(rf(-.5,.5));P.ppy=f2(rf(-.5,.5));P.ptone=pick(['color','color','mono','duo','faded']);P.pdim=R()<.6?0:f2(rf(.1,.5));P.blobN=ri(3,8);P.blobS=f2(rf(.2,.5))}
-function randLabels(){P.lab=pick(['none','none','none','words','numbers','letters']);P.labL=P.dots[1].on&&R()<.3?'B':'A';P.labN=ri(6,30);P.labSz=ri(11,22);P.labCol=pick(['text','text','acc','bg']);P.labIt=R()<.3}
+function randLabels(){P.lab=pick(['none','none','none','none','none','words','numbers','letters']);P.labL=P.dots[1].on&&R()<.3?'B':'A';P.labN=ri(6,30);P.labSz=ri(11,22);P.labCol=pick(['text','text','acc','bg']);P.labIt=R()<.3}
 function fixInks(){P.dots.forEach(L=>{if(L.ink>=P.nCol||L.ink<1)L.ink=1+((L.ink-1)%(P.nCol-1)+(P.nCol-1))%(P.nCol-1)})}
 function setPalette(pl){const c=pl[1];P.pal=[0,1,2,3,4,5,6,7].map(i=>c[i%c.length]);P.nCol=Math.max(2,c.length);P.txt=pl[2];P.acc=pl[3];fixInks()}
 function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
@@ -1275,45 +1281,27 @@ function genPalette(){const h=ri(0,359),dark=R()<.3,n=ri(2,6);
   for(let i=1;i<n;i++)c.push(hsl((h+ri(40,320)+i*ri(30,110))%360,ri(70,100),ri(42,62)));
   return ['Generated',c,dark?'#f4f4f4':'#111111',c[1]]}
 function randColors(){setPalette(R()<.65?pick(PALETTES):genPalette());P.grain=R()<.3?f2(rf(.1,.45)):0;P.paper=R()<.2?f2(rf(.3,.9)):0}
-/* a named palette from the list (mostly), else any */
-function pal(names){const L=PALETTES.filter(p=>names.includes(p[0]));setPalette(R()<.8&&L.length?pick(L):R()<.5?pick(PALETTES):genPalette())}
-const PH=()=>({bg:'photo',photo:randPhoto(),pzoom:f2(rf(1,1.3)),ppx:f2(rf(-.4,.4)),ppy:f2(rf(-.4,.4))});
-/* recipes: one per reference, so Random gives posters, not mush */
-const RECIPES=[
- ['Kusama cells',()=>{pal(['Kusama','Japan red','Touchpoints','Glow pink','Court pink']);randLayer(0,{field:'cells',look:pick(['flat','flat','water','riso']),cmode:'ink',sm:'field',blend:'normal',alpha:1,soft:0,sdv:0,glow:0,echo:0,mo:pick(['breathe','pop','drift','none'])})}],
- ['Rundgang bokeh',()=>{pal(['Rundgang RGB','Bokeh street','Yes & Amen']);randLayer(0,{field:'grid',op:pick([0,1]),p:{0:ri(6,11),1:f2(rf(.5,.75)),2:0},look:'flat',soft:f2(rf(.6,.95)),sdv:f2(rf(0,.5)),cmode:pick(['random','cycle']),sm:'field',blend:'normal',alpha:1,glow:0,echo:0,mo:pick(['pop','breathe','cycle'])})}],
- ['Riso chart',()=>{pal(['Riso chart','Rundgang RGB','Op art']);randLayer(0,{field:'grid',op:pick([2,2,3]),p:{0:ri(5,10),1:f2(rf(.7,.9)),2:0},look:'riso',tex:f2(rf(.5,.9)),soft:0,sdv:0,cmode:'cycle',sm:'field',echo:f2(rf(.4,.8)),echoA:pick([90,90,135,45]),blend:'multiply',alpha:1,glow:0,mo:pick(['none','cycle','drift'])});P.paper=f2(rf(.4,.9))}],
- ['Yes & Amen',()=>{pal(['Yes & Amen','Rundgang RGB','Sticker','Confetti']);randLayer(0,{field:'scatter',op:pick([0,1]),p:{0:ri(10,28),1:f2(rf(.07,.12)),2:f2(rf(0,.3)),3:f2(rf(.5,.9))},look:pick(['flat','flat','riso']),tex:.3,soft:0,sdv:0,cmode:'random',sm:'field',alpha:f2(rf(.85,1)),blend:pick(['normal','multiply']),glow:0,echo:0,mo:pick(['drift','drift','pop'])});P.grain=f2(rf(.15,.35));if(R()<.4){P.lab='words';P.labN=ri(8,20);P.labSz=ri(11,15)}}],
- ['Japan red',()=>{pal(['Japan red','Marty','Kusama','Most special','Touchpoints']);randLayer(0,{field:'scatter',op:1,p:{0:ri(6,11),1:f2(rf(.1,.16)),2:f2(rf(0,.25)),3:f2(rf(.6,.95))},look:'flat',soft:0,sdv:0,cmode:'ink',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['drift','drift','breathe'])});
-   P.tmode='none';P.tfill='solid';P.torder=R()<.6?'under':'over';P.tpl=pick(['vertical','vertical','giant'])}],
- ['Selfie mosaic',()=>{pal(['Skin mosaic','Confetti','Mens alors']);P.photo=randPhoto();randLayer(0,{field:'grid',op:pick([2,3]),p:{0:ri(14,24),1:f2(rf(.88,1)),2:0},look:pick(['water','water','flat']),tex:f2(rf(.6,.9)),soft:0,sdv:0,cmode:'picture',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['none','breathe','pop'])});P.tmode='none';P.tfill='solid'}],
- ['Blur face',()=>{pal(['Blur ink','Kusama','Most special']);Object.assign(P,PH(),{pblur:f2(rf(.6,1)),ptone:'color'});P.grain=f2(rf(.25,.45));
-   randLayer(0,{field:'grid',op:0,p:{0:ri(3,5),1:f2(rf(.4,.6)),2:0},look:pick(['water','flat']),tex:.4,soft:0,sdv:0,cmode:'ink',sm:'rows',sv:f2(rf(.5,.9)),alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['none','breathe','drift'])});P.tmode='none'}],
- ['Post stickers',()=>{pal(['Sticker','Yes & Amen','Bokeh street']);Object.assign(P,PH(),{pblur:0,ptone:pick(['color','color','mono'])});randLayer(0,{field:'scatter',op:pick([1,2]),p:{0:ri(20,45),1:f2(rf(.025,.04)),2:.2,3:f2(rf(0,.5))},look:pick(['flat','riso']),tex:.3,soft:0,sdv:0,cmode:'random',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['drift','pop'])})}],
- ['Touchpoints',()=>{pal(['Touchpoints','Japan red','Court pink']);Object.assign(P,PH(),{pblur:f2(rf(0,.3)),ptone:pick(['color','mono','faded']),pdim:f2(rf(0,.2))});randLayer(0,{field:'scatter',op:1,p:{0:ri(60,140),1:f2(rf(.011,.018)),2:.2,3:.5},look:'flat',soft:0,sdv:0,cmode:'ink',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:'drift'});
-   P.lab='words';P.labN=ri(30,70);P.labSz=ri(13,18);P.labCol='ink1';P.labL='A'}],
- ['Op art',()=>{pal(['Op art','Bromberg','Riso chart']);randLayer(0,{field:'grid',op:pick([0,1]),p:{0:ri(8,16),1:f2(rf(.6,.95)),2:0},look:'flat',soft:0,sdv:0,cmode:pick(['cycle','cells']),sm:pick(['field','wave','radial']),sv:f2(rf(.4,.8)),alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['swirl','breathe','swing'])});
-   randLayer(1,{field:'radial',op:pick([0,1]),p:{0:ri(300,900),1:f2(rf(.55,.8))},look:'flat',soft:0,sdv:0,cmode:'ink',ink:Math.min(2,P.nCol-1),sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['swirl','breathe'])});P.dots[1].on=R()<.6}],
- ['Glow spheres',()=>{pal(['Glow pink','Kusama','Bokeh street','Bromberg']);randLayer(0,{field:'grid',op:pick([2,3]),p:{0:ri(4,7),1:f2(rf(.95,1.05)),2:0},look:'sphere',tex:f2(rf(.4,.9)),glow:f2(rf(.5,.9)),glowR:f2(rf(.35,.8)),soft:0,sdv:0,cmode:pick(['random','ink']),sm:'field',alpha:1,blend:'normal',echo:0,mo:pick(['breathe','cycle','pop'])})}],
- ['Court numbers',()=>{pal(['Court pink','Touchpoints','Marty']);Object.assign(P,PH(),{pblur:0,ptone:pick(['mono','mono','duo'])});const n=ri(12,24);
-   randLayer(0,{field:'path',op:pick([0,4,1]),p:{0:n,1:f2(rf(.032,.045)),2:f2(rf(.3,.8)),3:ri(1,3)},look:'flat',soft:0,sdv:0,cmode:'ink',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['drift','none'])});
-   P.lab='numbers';P.labN=n;P.labCol='bg';P.labIt=R()<.6;P.labL='A'}],
- ['Marty letters',()=>{pal(['Marty','Japan red','Another yellow','Kusama']);randLayer(0,{field:'path',op:pick([4,4,0,2]),p:{1:f2(rf(.08,.11)),2:f2(rf(.3,.8))},look:'flat',soft:0,sdv:0,cmode:'ink',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['drift','breathe'])});
-   P.lab='letters';P.labCol='text';P.labL='A';P.tmode='none';P.tfill='solid';P.tpl=pick(['giant','giant','corners'])}],
- ['Windows',()=>{pal(['Another yellow','Japan red','Most special']);P.photo=randPhoto();randLayer(0,{field:'scatter',op:0,p:{0:ri(25,55),1:f2(rf(.025,.055)),2:f2(rf(.5,.8)),3:.9},look:'window',lens:1,soft:0,sdv:0,cmode:'ink',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['drift','pop'])});if(R()<.5){P.lab='words';P.labN=ri(6,10);P.labSz=ri(14,20);P.labCol='text'}}],
- ['Bokeh street',()=>{pal(['Bokeh street','Rundgang RGB','Confetti']);Object.assign(P,PH(),{pblur:f2(rf(0,.25)),ptone:'color'});randLayer(0,{field:'scatter',op:1,p:{0:ri(80,220),1:f2(rf(.03,.06)),2:.9,3:0},look:'flat',soft:f2(rf(.3,.7)),sdv:f2(rf(.7,1)),cmode:'random',sm:'field',alpha:f2(rf(.85,1)),blend:pick(['normal','screen']),glow:0,echo:0,mo:pick(['fall','drift'])})}],
- ['Confetti pile',()=>{pal(['Confetti','Rundgang RGB','Mens alors','Sticker']);randLayer(0,{field:'confetti',look:pick(['foil','foil','flat']),tex:.5,soft:0,sdv:0,cmode:'random',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['fall','drift','none'])})}],
- ['Mens alors',()=>{pal(['Mens alors','Confetti','Yes & Amen','Rundgang RGB']);randLayer(0,{field:'letters',op:0,p:{0:f2(rf(.006,.011)),1:f2(rf(.2,.5))},look:'flat',soft:0,sdv:0,cmode:'random',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['drift','pop','cycle'])});
-   P.tmode='inside';P.tfill='none';P.ton='A';P.tpl=pick(['giant','giant','cells','vertical']);
-   if(R()<.6)randLayer(1,{field:'scatter',op:1,p:{0:ri(25,50),1:f2(rf(.008,.012)),2:.2,3:.5},look:'flat',soft:0,sdv:0,cmode:'random',sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:'drift'})}],
- ['Bromberg cloud',()=>{pal(['Bromberg','Kusama','Glow pink']);randLayer(0,{field:'cloud',op:pick([0,0,1,2]),look:pick(['sphere','flat']),tex:0,soft:0,sdv:0,glow:0,cmode:'ink',sm:'field',alpha:1,blend:'normal',echo:0,mo:pick(['drift','breathe'])})}],
- ['Most special',()=>{pal(['Most special','Japan red','Kusama']);randLayer(0,{field:'grid',op:0,p:{0:ri(2,4),1:1,2:0},look:'flat',soft:0,sdv:0,cmode:'highlight',hl:1,sm:'field',alpha:1,blend:'normal',glow:0,echo:0,mo:pick(['none','cycle','breathe'])});P.tmode='none';P.tfill='solid'}],
- ['Free',()=>{randDots();randBg();randColors();randLabels();randText()}],
-];
 const dense=L=>L.field==='letters'||L.field==='cells'||(L.field==='grid'&&L.p[0]>=12)||(L.field==='radial'&&L.p[0]>=500)||(L.field==='confetti'&&L.p[2]>.7);
+/* visibility only: dots must differ from what is under them, and layer B must not bury layer A */
+function fixDots(){
+  const [r,g,b]=hex2rgb(P.pal[0]),light=.3*r+.59*g+.11*b>.5,[A,B]=P.dots;
+  P.dots.forEach(L=>{if(!L.on)return;
+    if(P.bg!=='photo'&&((L.blend==='multiply'&&!light)||(['screen','add'].includes(L.blend)&&light)))L.blend='normal';
+    if((L.look==='window'||L.cmode==='picture'||L.sm==='picture')&&!P.photo)P.photo=randPhoto();
+    if(P.bg==='photo'&&P.pblur<.5&&(L.look==='window'||L.cmode==='picture'))P.pblur=f2(rf(.5,.95)); /* the picture over itself */
+  });
+  if(A.on&&B.on&&dense(A)&&dense(B)){B.size=f2(Math.min(B.size,rf(.45,.7)));if(B.alpha===1&&R()<.5)B.alpha=f2(rf(.6,.85))}
+  if(P.lab!=='none'){const L=P.dots[P.labL==='B'&&B.on?1:0];
+    if(P.lab==='words')P.labN=Math.min(P.labN,dense(L)?14:30);
+    else if(dense(L)||L.field==='cloud'||L.look==='window'||(L.field==='scatter'&&L.p[0]>45))P.lab='none'}
+  /* title letters in the dots replace the title itself: there is no letter mask then */
+  if(P.lab==='letters'){P.tmode='none';P.tfill='solid'}
+  /* a solid title would hide dots that exist only inside it */
+  if(P.tmode==='inside'&&(P.tfill==='solid'||!dense(P.dots[P.ton==='B'?1:0]))&&!P.dots.some(L=>L.on&&L.field==='letters')){P.tmode=pick(['outside','grow','ink']);P.tfill='solid'}
+}
 /* keep the text readable whatever the dice did */
 function fixText(){
-  fixInks();
+  fixInks();fixDots();
   const aff=P.dots.filter((L,i)=>L.on&&(P.ton==='AB'||P.ton===(i?'B':'A')));
   if(MASK_K[P.tmode]&&P.tfill==='none'&&!aff.some(dense)&&!P.dots.some(L=>L.on&&L.field==='letters'))P.tfill='solid';
   if(P.tmode==='none'||P.tmode==='shrink'||P.tmode==='displace')P.tfill='solid';
@@ -1321,54 +1309,12 @@ function fixText(){
   if(P.dots.some(L=>L.on&&L.field==='letters')&&P.tshow&&!['giant','cells','vertical','axis','corners','bleed','stack'].includes(P.tpl)){P.tpl=pick(['giant','giant','cells']);P.tstyle=TEMPLATES[P.tpl]}
   if(P.labL==='B'&&!P.dots[1].on)P.labL='A';
 }
-function randAll(only){ /* only: a recipe name (tests) */
-  P.seed=ri(1,99999);randLayout();randRMotion();randDots();randText();randColors();
-  Object.assign(P,{bg:'flat',pblur:0,ptone:'color',pdim:0,pzoom:1,ppx:0,ppy:0,lab:'none',labIt:false,labCol:'text',labL:'A'});
-  if(R()<.12)P.bg='blobs';
-  const one=only&&RECIPES.find(x=>x[0]===only);
-  if(one){if(one[0]!=='Free')P.dots[1].on=false;one[1]();P.recipe=one[0]}else hybrid();
+/* Random: no recipes. Every part of the poster is rolled on its own over its useful range;
+   fixDots() / fixText() only keep the dots visible and the text readable */
+function randAll(){
+  P.seed=ri(1,99999);randLayout();randRMotion();randColors();randDots();randBg();randLabels();randText();
   fixText();
-}
-/* Random is always a hybrid: every part of the poster comes from a different reference recipe,
-   then one or two things mutate, so the result is not any single reference */
-const HY={col:['pal','nCol','txt','acc','grain','paper'],bg:['bg','photo','pblur','ptone','pdim','pzoom','ppx','ppy','blobN','blobS'],
-  lab:['lab','labL','labN','labSz','labCol','labIt'],txt:['tmode','tfill','torder','ton','tamt','tblur','tdisp','tfrost']};
-function hybrid(){
-  const orig=P,base=JSON.stringify(P),pool=RECIPES.filter(r=>r[0]!=='Free'),used=[];
-  /* run a recipe on a scratch copy of the state and return that copy */
-  const run=rc=>{P=JSON.parse(base);P.dots[1].on=false;rc[1]();const o=P;P=orig;return o};
-  const take=()=>{const rest=pool.filter(r=>!used.includes(r[0]));const rc=pick(rest.length?rest:pool);used.push(rc[0]);return [rc[0],run(rc)]};
-  const [nA,sA]=take();P.dots[0]=sA.dots[0];
-  /* layer B: the main layer of another recipe, or B of a recipe that has its own (Op art, Mens alors) */
-  let nB='';
-  if(R()<.6){for(let t=0;t<6;t++){const [n,s]=take();const L=s.dots[1].on&&R()<.5?s.dots[1]:s.dots[0];
-      if(dense(P.dots[0])&&dense(L)){used.pop();continue}
-      if(L.look==='window'&&P.dots[0].look==='window'){used.pop();continue}
-      L.on=true;P.dots[1]=L;nB=n;
-      if(R()<.5){L.size=f2(L.size*rf(.5,.85))}            /* B usually sits lighter on A */
-      if(dense(P.dots[0])&&R()<.5)L.blend=pick(['multiply','screen','normal']);
-      break}}
-  if(!nB)P.dots[1].on=false;
-  const [nC,sC]=take();for(const k of HY.col)P[k]=JSON.parse(JSON.stringify(sC[k]));
-  const [nG,sG]=R()<.5?[nA,sA]:take();for(const k of HY.bg)P[k]=sG[k];
-  /* labels belong to the layer they sit on; keep them from A's recipe now and then, and lighter */
-  if(sA.lab!=='none'&&R()<.6){for(const k of HY.lab)P[k]=sA[k];P.labL='A';if(P.lab==='words')P.labN=Math.min(P.labN,ri(8,24))}
-  else if(R()<.15){randLabels();if(P.lab==='letters')P.lab='none'}else P.lab='none';
-  /* text × dots: from a third recipe if it set one, else the free dice */
-  const [nT,sT]=take();if(sT.tmode!==JSON.parse(base).tmode||R()<.3)for(const k of HY.txt)P[k]=sT[k];else randText();
-  if(!P.dots[1].on)P.ton='A';
-  /* one or two mutations */
-  const M=[()=>{const L=P.dots[0];L.look=pick(['flat','sphere','riso','water','ring','foil','window'])},
-    ()=>{const L=P.dots[0];L.cmode=pick(['ink','cycle','random','cells','gradient','highlight','picture'])},
-    ()=>{const L=P.dots[ri(0,P.dots[1].on?1:0)];L.mo=pick(['drift','breathe','pop','fall','slide','swing','swirl','cycle'])},
-    ()=>{const L=P.dots[0];L.sm=pick(['random','radial','rows','wave','grad','picture']);L.sv=f2(rf(.4,.9))},
-    ()=>{P.tmode=pick(['inside','outside','grow','shrink','ink','displace','lglass']);P.tfill=R()<.5?'none':'solid'},
-    ()=>{const L=P.dots[0];L.echo=f2(rf(.3,.7));L.echoA=pick([45,90,135,-45]);L.blend='multiply'},
-    ()=>{const L=P.dots[0];L.soft=f2(rf(.4,.9));L.sdv=f2(rf(0,.8))},
-    ()=>{randColors()}];
-  for(let i=0,n=ri(1,2);i<n;i++)pick(M)();
-  if(P.dots.some(L=>L.on&&(L.look==='window'||L.cmode==='picture'||L.sm==='picture'))&&!P.photo)P.photo=randPhoto();
-  P.recipe=[nA,nB,nC].filter(Boolean).filter((x,i,a)=>a.indexOf(x)===i).join(' × ');
+  P.recipe=P.dots.filter(L=>L.on).map(L=>FIELDS[L.field].n+(L.look==='flat'?'':' '+LOOKS[L.look].toLowerCase())).join(' + ');
 }
 
 /* ================= UI ================= */
