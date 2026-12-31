@@ -1215,7 +1215,7 @@ setTimeout(()=>{try{autoPlate(true)}catch(e){}},1500);
 function randLayout(){
   P.tpl=pick([...Object.keys(TEMPLATES),'giant','giant','cells']);P.stairs=pick([0,0,0,1,2]);
   if(!USERF[P.rfont]){P.rfont=pick(Object.keys(READ_FONTS).filter(n=>!USERF[n]));P.rax={}}P.tw=pick([500,700,900,900]);
-  P.tspan=+rf(.45,1).toFixed(2);P.body=ri(11,20);P.mid=+rf(1.7,3.2).toFixed(2);P.lead=+rf(1.05,1.3).toFixed(2);
+  P.tspan=+rf(.45,1).toFixed(2);P.body=ri(11,20);P.mid=2.4;P.lead=+rf(1.05,1.3).toFixed(2);
   P.cols=pick([4,6,6,8,8,12]);P.rows=pick([6,8,12,12,16]);P.margin=ri(22,60);P.gutter=ri(6,22);
   P.rcase=pick(['none','upper','upper','lower']);P.band=R()<.1;P.rblend='source-over';
   applyType();
@@ -1437,7 +1437,6 @@ function buildUI(){
   cRange(d,P,'tls',-.08,.6,.01,'Title tracking');
   cSel(d,P,'bodyF',[['inter','Inter'],['title','Same as title']],'Small text');
   cRange(d,P,'body',8,30,1,'Body size');
-  cRange(d,P,'mid',1.2,4,.01,'Date scale');
   cRange(d,P,'lead',.9,1.6,.01,'Leading');
   cRange(d,P,'stairs',0,4,.25,'Stairs');
   cRange(d,P,'cols',2,16,1,'Columns');cRange(d,P,'rows',2,24,1,'Rows');
