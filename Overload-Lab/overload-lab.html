@@ -234,7 +234,7 @@ const DEF={tfrost:0,tdisp:.7,
  fmt:'3:4',q:.75,aa:true,loop:8,seed:1234,
  title:'Open Jam #30',desc:'Noise Kitchen\n2.12.2026 / 18:00\nKino, Petrohradská\n@noise.kitchen',preset:-1,ojRestored:true,custom:{title:'Open Jam #30',desc:'Noise Kitchen\n2.12.2026 / 18:00\nKino, Petrohradská\n@noise.kitchen'}, /* the user's own default text (Open Jam) */
  wall:false,wallN:5,wallMode:'mix',wallPeople:2,wallTex:true,
- tpl:'giant',rfont:'Archivo Black',tw:900,tls:-.02,bodyF:'inter',tstyle:'Giant',tspan:1,body:14,mid:2.4,lead:1.15,cols:8,rows:12,margin:38,gutter:12,stairs:0,rcase:'upper',rcol:'text',band:false,plate:'acc',rblend:'source-over',grid:false,
+ tpl:'giant',rfont:'Archivo Black',tw:900,tls:-.02,bodyF:'inter',tstyle:'Giant',tspan:1,body:14,mid:2.4,lead:1.15,cols:8,rows:12,margin:38,gutter:12,stairs:0,rcase:'upper',rcol:'text',band:false,autoplate:true,splate:false,plate:'acc',rblend:'source-over',grid:false,
  rax:{},
  rmo:'none',rmoAmt:.5,rmoSpd:1,
  tshow:true,tmode:'dark',tamt:.6,tblur:0,tfill:'none',tsrc:'big',torder:'over',tblend:'source-over',
@@ -1014,15 +1014,15 @@ function drawItem(c,it){
   const wt=it.big?axWeight(P.rfont,P.rax,it.wt):it.wt;
   c.font=`${it.it?'italic ':''}${wt} ${it.sz}px ${it.big?DFAM():BODY_FAM}`;c.textAlign=it.al;c.textBaseline='alphabetic';
   if(HAS_LS)c.letterSpacing=(it.ls*it.sz)+'px';
-  const lines=it.s.split('\n'),lh=it.sz*it.lh,fg=it.col||colorOf(P.rcol),dir=it.al==='right'?-1:1;
+  const lines=it.s.split('\n'),lh=it.sz*it.lh,fg=it.col||colorOf(P.rcol),dir=it.al==='right'?-1:1;const PS=!P.band&&!it.box&&P.splate&&it.sz<=RH*.034&&it.mq==null;
   let budget=it.vis==null?1e9:Math.floor(it.vis*it.s.replace(/\n/g,'').length);
   lines.forEach((ln,i)=>{
     if(budget<=0)return;const shown=ln.slice(0,budget);budget-=ln.length;
     const y=i*lh+it.sz*CAP,sx=it.mq!=null?0:i*STEP*dir;
     const plc=P.plate==='bg'?P.pal[0]:P.plate==='txt'?P.txt:P.acc;
-    if(it.box||P.band){const w=c.measureText(ln).width,pd=it.sz*.18;const x0=sx+(it.al==='right'?-w:it.al==='center'?-w/2:0);
+    if(it.box||P.band||PS){const w=c.measureText(ln).width,pd=it.sz*.18;const x0=sx+(it.al==='right'?-w:it.al==='center'?-w/2:0);
       c.fillStyle=plc;c.fillRect(x0-pd,y-it.sz*CAP-pd,w+2*pd,it.sz*CAP+2*pd+it.sz*.2)}
-    c.fillStyle=(it.box||P.band)?contrastOn(plc):fg;
+    c.fillStyle=(it.box||P.band||PS)?plateInk(plc,contrastOn(plc)):fg;
     if(it.mq!=null){const w=c.measureText(ln+'   ').width;const off=(it.mq*w)%w;c.textAlign='left';
       for(let x=-off-w*Math.ceil(it.x/w);x<RW-it.x+w;x+=w)c.fillText(ln,x,y)}
     else c.fillText(shown,sx,y);
@@ -1030,7 +1030,7 @@ function drawItem(c,it){
   c.restore();
 }
 function colorOf(k){return k==='ink1'?P.pal[1]:k==='bg'?P.pal[0]:k==='acc'?P.acc:P.txt}
-const inMask=it=>it.big||P.tsrc==='all';
+const inMask=it=>it.big&&it.sz>RH*.034; /* only large type is built into the background */
 /* lays out the readable layer and paints the mask text (large text, or all of it) into dcv */
 function layoutText(W,H,ph){
   const G=grid(W,H,ph);STEP=P.stairs*(G.cw+G.g);BODY_FAM=P.bodyF==='title'?DFAM():'"Inter"';
@@ -1104,7 +1104,7 @@ function randText(){
   P.tamt=f2(rf(.3,1));P.tblur=R()<.2?ri(1,3):0;P.tdisp=f2(rf(.4,1.1));P.tfrost=GLASS_K.includes(P.tmode)&&R()<.4?f2(rf(.2,.7)):0;
   P.tfill=['none','displace'].includes(P.tmode)?'solid':(R()<.55?'none':'solid');
   P.torder=P.tmode==='none'?wpick({over:5,mid:2,under:1.5}):'over';P.tblend=R()<.5?'multiply':'source-over';
-  P.tsrc=R()<.12?'all':'big';P.band=P.tmode==='none'&&R()<.45;P.plate=wpick({acc:3,bg:2,txt:2});
+  P.tsrc='big';P.band=P.tmode==='none'&&R()<.45;P.plate=wpick({acc:3,bg:2,txt:2});
 }
 function randLayout(){
   P.tpl=pick([...Object.keys(TEMPLATES),'giant','giant','cells']);P.stairs=pick([0,0,0,1,2]);
@@ -1133,6 +1133,49 @@ function applyType(){const bag=TYPE_STYLES.filter(t=>TEMPLATES[t[1]().tpl]).flat
 /* small-title styles need a solid title: with fill None it would vanish. Wraps the lab's own randAll */
 const SMALL_TPL=['tracked','broken','book','lineup','footnote','program','schedule','labels','running','steps','margin','spine','caption','quad'];
 if(typeof randAll==='function'){const ra0=randAll;randAll=function(...a){const r=ra0.apply(this,a);if(P.tfill==='none'&&SMALL_TPL.includes(P.tpl))P.tfill='solid';return r}}
+/* autoplate:begin — a plate under small text when the background is busy or the text would not read on it.
+   Measures the rendered background (text hidden) under the small-text boxes; poor contrast or a wide light/dark spread turns P.splate on.
+   Re-measured (debounced) after every change; P.autoplate (checkbox "Auto plate") switches it off. */
+const _pcx=Object.assign(document.createElement('canvas'),{width:1,height:1}).getContext('2d',{willReadFrequently:true}),_pmx=document.createElement('canvas').getContext('2d'),_plc=new Map();
+const _pl=v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4)};
+function plLum(col){let v=_plc.get(col);if(v==null){_pcx.clearRect(0,0,1,1);_pcx.fillStyle='#000';_pcx.fillStyle=col;_pcx.fillRect(0,0,1,1);const d=_pcx.getImageData(0,0,1,1).data;v=_pl(d[0])*.2126+_pl(d[1])*.7152+_pl(d[2])*.0722;_plc.set(col,v)}return v}
+const plR=(x,y)=>(Math.max(x,y)+.05)/(Math.min(x,y)+.05);
+/* ink for a plate: the lab's own choice if it reads (4.5:1), else the text colour, else near-white / near-black */
+function plateInk(fill,pref){for(const c of [pref,P.txt,'#f4f1ea','#111111'])if(plR(plLum(c),plLum(fill))>=4.5)return c;return plR(1,plLum(fill))>plR(0,plLum(fill))?'#ffffff':'#111111'}
+function plateRects(items){const out=[],U=RH*.034;
+  for(const it of items){if(it.disc||it.sz>U||it.mq!=null||!String(it.s).trim()||(it.rot&&Math.abs(it.rot+Math.PI/2)>.01))continue;
+    const wt=it.big?axWeight(P.rfont,P.rax,it.wt):it.wt;_pmx.font=`${it.it?'italic ':''}${wt} ${it.sz}px ${it.big?DFAM():BODY_FAM}`;if(HAS_LS)_pmx.letterSpacing=(it.ls*it.sz)+'px';
+    const ls=it.s.split('\n');let w=0;ls.forEach(l=>{w=Math.max(w,_pmx.measureText(l).width)});
+    const pd=it.sz*.18,h=(ls.length-1)*it.sz*it.lh+it.sz*(CAP+.2),lx0=(it.al==='right'?-w:it.al==='center'?-w/2:0)-pd,lx1=lx0+w+2*pd,ly0=-pd,ly1=h+pd;
+    out.push(it.rot?{x:it.x+ly0,y:it.y-lx1,w:ly1-ly0,h:lx1-lx0}:{x:it.x+lx0,y:it.y+ly0,w:lx1-lx0,h:ly1-ly0})}
+  return out}
+function plateMeasure(){
+  const sv=P.tshow;P.tshow=true;let L;try{L=layoutText(RW,RH,0)}finally{P.tshow=sv}
+  const rs=plateRects(L.items);if(!rs.length)return false;
+  const SW=220,SH=Math.max(1,Math.round(SW*RH/RW)),k=SW/RW,sc=Object.assign(document.createElement('canvas'),{width:SW,height:SH}),sx=sc.getContext('2d',{willReadFrequently:true}),per=rs.map(()=>[]);
+  for(const ph of [0,.5]){const t0=performance.now();P.tshow=false;try{render(ph)}finally{P.tshow=sv}
+    sx.clearRect(0,0,SW,SH);sx.drawImage(cv,0,0,SW,SH);
+    rs.forEach((r,j)=>{const x=Math.max(0,Math.floor(r.x*k)),y=Math.max(0,Math.floor(r.y*k)),w=Math.min(SW-x,Math.ceil(r.w*k)),h=Math.min(SH-y,Math.ceil(r.h*k));if(w<1||h<1)return;
+      const d=sx.getImageData(x,y,w,h).data;for(let i=0;i<d.length;i+=8)per[j].push(_pl(d[i])*.2126+_pl(d[i+1])*.7152+_pl(d[i+2])*.0722)});
+    if(performance.now()-t0>300)break}
+  const Lt=plLum(colorOf(P.rcol));
+  /* the worst block decides: one block of small text on a busy patch is enough for plates under all of it */
+  return per.some(v=>{if(v.length<6)return false;v.sort((a,b)=>a-b);const p10=v[Math.floor(v.length*.1)],p90=v[Math.floor(v.length*.9)];
+    return Math.min(plR(Lt,p10),plR(Lt,p90))<4||Math.sqrt(p90)-Math.sqrt(p10)>.3})}
+let _plSig='',_plT=0,_plT2=0,_plSave=()=>{};
+const _plKey=()=>JSON.stringify(P,(k,v)=>k==='splate'?undefined:v);
+function autoPlate(force,late){
+  if(typeof exporting!=='undefined'&&exporting)return;
+  const off=P.autoplate===false||!P.tshow||P.band||P.rblend!=='source-over';
+  if(off){if(P.splate){P.splate=false;_plSave()}return}
+  const sig=_plKey();if(late?sig!==_plSig:(sig===_plSig&&!force))return;_plSig=sig;
+  const poor=plateMeasure();
+  if(poor!==!!P.splate){P.splate=poor;_plSave();try{render(typeof phase==='function'?phase():0)}catch(e){}}
+  if(!late){clearTimeout(_plT2);_plT2=setTimeout(()=>{try{autoPlate(false,true)}catch(e){}},900)} /* second look: photos and textures may still have been loading */
+}
+if(typeof changed==='function'){const ch0=changed;_plSave=()=>ch0();changed=function(...a){const r=ch0.apply(this,a);clearTimeout(_plT);_plT=setTimeout(()=>{try{autoPlate()}catch(e){}},450);return r}}
+setTimeout(()=>{try{autoPlate(true)}catch(e){}},1500);
+/* autoplate:end */
 /* typography:styles:end */
 function randRMotion(){P.rmo=R()<.45?'none':pick(Object.keys(RMOTION));P.rmoAmt=f2(rf(.25,1));P.rmoSpd=ri(1,3)}
 function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)));return '#'+[f(0),f(8),f(4)].map(x=>Math.round(x*255).toString(16).padStart(2,'0')).join('')}
@@ -1380,7 +1423,7 @@ function buildUI(){
   cSel(d,P,'rcase',CASES,'Case');
   cSel(d,P,'rcol',[['text','Text color'],['acc','Accent'],['ink1','Color 2'],['bg','Color 1']],'Color');
   cSel(d,P,'rblend',BLENDS,'Blend');
-  cChk(d,P,'band','Bands');cChk(d,P,'grid','Show grid');
+  cChk(d,P,'band','Bands');cChk(d,P,'autoplate','Auto plate');cChk(d,P,'grid','Show grid');
 
   d=sec('rmo','Layout motion',{dice:randRMotion});
   cSel(d,P,'rmo',RMOTION,'Motion');cRange(d,P,'rmoAmt',0,1,.01,'Amount');cRange(d,P,'rmoSpd',1,6,1,'Cycles');
@@ -1393,7 +1436,6 @@ function buildUI(){
   cSel(d,P,'tfill',[['none','None — pile only'],['solid','Solid color']],'Text fill');
   cSel(d,P,'torder',[['over','Over the pile'],['mid','Between layers 1 and 2'],['under','Under the pile']],'Text layer',buildUI);
   if(P.torder!=='over')cSel(d,P,'tblend',[['source-over','Normal'],['multiply','Multiply']],'Title blend');
-  cSel(d,P,'tsrc',[['big','Large text'],['all','All text']],'Mask');
   cChk(d,P,'band','Plates under text');
   cSel(d,P,'plate',[['acc','Accent'],['bg','Ground'],['txt','Text color']],'Plate color');
   d.append(el('div',{className:'hint',textContent:'The letters change the pile where they cross: cut it out, keep it only inside, darken, fade the rest, invert, sharpen or pixelate it. With fill None the title exists only in the pile. Under / Between puts the title inside the stack, the layers above it turn see-through. Plates put a solid band under every line of text.'}));
