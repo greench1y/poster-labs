@@ -227,6 +227,10 @@ const FORMS={
  split:{n:'Split pills',cnt:['Rows',1,8,1,3,[2,4]],ps:[['Width',.3,1,.01,.85,[.7,.95]],['Gap',0,.6,.01,.02,[0,.1]],['Split',0,1,.01,.5,[.3,.7]]],ax:1},
  burst:{n:'Conic burst',cnt:['Rays',0,48,1,0,[0,24]],ps:[['Radial',0,1,.01,.5,[0,1]],['Frame',0,1,.01,0,[0,.5]],['Twist',-2,2,.01,0,[-1,1]]],ax:3},
  field:{n:'Linear field',cnt:['Waves',0,8,1,1,[0,4]],ps:[['Amplitude',0,1,.01,.3,[0,.8]],['Radial',0,1,.01,0,[0,1]],['Tilt',-1,1,.01,0,[-.5,.5]]],ax:3},
+ balloon:{n:'Balloon letters',cnt:['Copies',1,7,1,1,[1,1]],ps:[['Inflate',.2,2,.01,1,[.8,1.4]],['Shine',0,1,.01,.7,[.5,1]],['Creases',0,1,.01,.35,[0,.7]]],ax:0},
+ lava:{n:'Lava lamp',cnt:['Drops',2,16,1,12,[8,16]],ps:[['Drop size',.2,2,.01,1,[.75,1.35]],['Merge',0,1,.01,.5,[.3,.8]],['Pools',0,1,.01,.35,[.1,.6]]],ax:0},
+ jelly:{n:'Jelly stack',cnt:['Layers',2,9,1,5,[3,7]],ps:[['Overlap',0,1.5,.01,.55,[.3,.9]],['Wobble',0,1,.01,.5,[.35,.8]],['Opacity',.3,1,.01,.9,[.8,.95]]],ax:0},
+ candy:{n:'Candy',cnt:['Columns',1,8,1,3,[2,5]],ps:[['Stripes',2,14,1,6,[4,9]],['Twist',0,2,.01,.7,[.3,1.3]],['Shine',0,1,.01,.7,[.4,1]]],ax:3},
 };
 const WKEYS=Object.keys(WARPS),FKEYS=Object.keys(FORMS);
 
@@ -332,7 +336,7 @@ uniform vec4 uSA[2],uSB[2],uSC[2],uSD[2],uSE[2];
 uniform int uComb,uTMode,uRMode,uNS;
 uniform float uCMix,uFreq,uBands,uGPow,uGAnim,uGrain,uHalf,uTAmt,uTBlur,uContr,uSat;
 uniform vec3 uPal[6],uBG;
-uniform sampler2D uTxt;
+uniform sampler2D uTxt,uHgt;
 #define TAU 6.2831853
 #define PI 3.14159265
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21)+uSeed*.001);p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -444,6 +448,20 @@ void lay(inout vec4 acc,float d,vec2 lp,float nat,float k,float xs,float am){
  acc=vec4(c*a+acc.rgb*(1.-a),a+acc.a*(1.-a));
 }
 
+/* glossy light over the shape just painted: n = surface normal (z to the viewer), a = its coverage */
+void gloss(inout vec4 acc,float a,vec3 n,float amt){
+ if(a<=0.||amt<=0.)return;n=normalize(n);
+ vec3 H=normalize(vec3(-.42+.22*sin(TAU*gPh),.62,1.55)),B=normalize(vec3(.5,-.75,.5));
+ float sp=smoothstep(.955,.985,dot(n,H)),ha=pow(max(dot(n,H),0.),14.)*.3,bn=smoothstep(.8,1.,dot(n,B))*.3,dk=pow(1.-clamp(n.z,0.,1.),3.)*.35;
+ acc.rgb*=1.-dk*a*amt;acc.rgb+=(vec3(acc.a)-acc.rgb)*clamp(sp*.85+ha+bn,0.,1.)*a*amt;
+}
+/* height field of the inflated letters: bicubic, so the reflections have no facets */
+float hgt(vec2 uv){
+ vec2 sz=vec2(textureSize(uHgt,0)),x=uv*sz-.5,f=fract(x);x-=f;
+ vec2 w0=(1.-f)*(1.-f)*(1.-f)/6.,w1=(4.-6.*f*f+3.*f*f*f)/6.,w3=f*f*f/6.,w2=1.-w0-w1-w3,g0=w0+w1,g1=w2+w3;
+ vec2 a=(x-.5+w1/g0+0.)/sz,b=(x+1.5+w3/g1)/sz;
+ return g0.y*(g0.x*textureLod(uHgt,a,0.).r+g1.x*textureLod(uHgt,vec2(b.x,a.y),0.).r)+g1.y*(g0.x*textureLod(uHgt,vec2(a.x,b.y),0.).r+g1.x*textureLod(uHgt,b,0.).r);
+}
 /* ---------- forms ---------- */
 vec4 form(int s,vec2 w){
  vec4 A=uSA[s],B=uSB[s],C=uSC[s],D=uSD[s],E=uSE[s];
@@ -573,11 +591,84 @@ vec4 form(int s,vec2 w){
   if(n>.5)nat+=.06*(1.-B.x*.5)*sin(atan(v.y,v.x)*floor(n));
   float d=B.y>0.?sdRBox(q,vec2(HW,HH)*(1.-B.y*.7),0.):-1.;
   lay(acc,d,q/HH,nat,0.,0.,1.);
- }else{ /* linear field */
+ }else if(ty==14){ /* linear field */
   vec2 v=q/vec2(HW,HH);
   float nat=.5-.5*(v.y+B.z*v.x)+B.x*.15*mix(sin(v.x*PI*n),sin(v.x*PI*n+TAU*gPh),gMv);
   nat=mix(nat,length(v)*.7,B.y);
   lay(acc,-1.,v,nat,0.,0.,1.);
+ }else if(ty==15){ /* balloon letters: the large text inflated, copies trail behind it */
+  float as=uRes.y/uRes.x;
+  for(int i=6;i>=0;i--){float fi=float(i);if(fi>=n)continue;
+   vec2 p=q-fi*vec2(.016,-.022),uv=p*vec2(as,1.)+.5;
+   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)continue;
+   float m=textureLod(uTxt,uv,0.).a,mb=textureLod(uTxt,uv,4.+uLod).a;
+   if(m<.004){if(gShadow>0.&&mb>0.)lay(acc,PX*1.01+(1.-min(mb*2.,1.))*.09,vec2(0.),0.,0.,0.,1.);continue;}
+   float e=.0022,u=hgt(uv)*.01,z=sqrt(max(2.*u,1e-7));
+   vec2 g=vec2(hgt(uv+vec2(e*as,0.))-hgt(uv-vec2(e*as,0.)),hgt(uv+vec2(0.,e))-hgt(uv-vec2(0.,e)))*.01/(2.*e);
+   vec2 nx=-g*B.x*(1.+.12*gMv*an(0.));
+   /* foil creases run in from the seam, across the edge */
+   if(B.z>0.){float gl=length(g);vec2 tg=vec2(-g.y,g.x)/max(gl,1e-5);float ed=smoothstep(.45,1.,gl/max(length(vec2(gl,z)),1e-5)),st=dot(p,tg);
+    nx+=tg*z*B.z*ed*(sin(st*190.+3.*sin(st*47.))+.6*sin(st*331.));}
+   vec3 nn=normalize(vec3(nx,z));
+   lay(acc,m>.99?-z:(1.-m)*PX,nn.xy,.5-.5*(nn.y*.55+p.y*.9),fi,0.,1.);
+   gloss(acc,m,nn,B.y);}
+ }else if(ty==16){ /* lava lamp: drops travel, merge and mix their colours where they touch */
+  int N=int(n+.5);float k=.012+B.y*.08*2.*HH,d=1e3,kk=0.;vec2 lp=vec2(0.);float S=min(HW,HH);
+  for(int i=0;i<18;i++){float fi=float(i),di,ki;vec2 li;
+   if(i<N){float h=h21(vec2(fi,1.)),h2=h21(vec2(fi,2.)),h3=h21(vec2(fi,3.));
+    float rr=S*B.x*(.13+.27*h2*h2),dr=mod(fi,3.)<1.5?1.:-1.;
+    float tv=fract((fi+.5*h)/float(N)+gPh*dr),sq=1.+.18*sin(TAU*(tv*2.+h3));
+    vec2 c=vec2((fract(fi*.618+h*.2)-.5)*1.7*(HW-rr*.6)+gMv*.12*S*sin(TAU*(tv+h)),mix(-HH-rr*1.6-k,HH+rr*1.6+k,tv));
+    vec2 v=(q-c)*vec2(sq,1./sq);di=length(v)-rr;li=v/rr;ki=fi;}
+   else if(i==16||i==17){if(B.z<=0.)continue;float sg=i==16?1.:-1.,y=q.y*sg+HH,wv=.5+.28*sin(q.x/HW*3.1+TAU*(gPh+(sg*.2)))+.16*sin(q.x/HW*5.3-TAU*(gPh+.3));
+    float ph0=B.z*HH*.55*wv;di=(y-ph0)*.85;li=vec2(0.,clamp((y-ph0)/(HH*.35)+1.,-1.,1.)*sg);ki=i==16?0.:4.;}
+   else continue;
+   float h=clamp(.5+.5*(d-di)/k,0.,1.);d=mix(d,di,h)-k*h*(1.-h);lp=mix(lp,li,h);kk=mix(kk,ki,h);}
+  lay(acc,d,lp,.5-.5*q.y/HH,kk,0.,1.);
+  float rl=min(length(lp),1.),z=sqrt(1.-rl*rl*.98),de=smoothstep(0.,S*.12,-d);
+  gloss(acc,1.-smoothstep(0.,PX,d),vec3(lp,max(z,de*.6)),.6);
+ }else if(ty==17){ /* jelly: see-through slabs, new colours where they overlap */
+  float hh=HH*.9/n*(1.+B.x),dk=step(dot(uBG,vec3(.3,.59,.11)),.4);
+  for(int i=0;i<9;i++){float fi=float(i);if(fi>=n)break;float u=fi/n,h=h21(vec2(fi,6.));
+   float sq=B.y*(.13*an(u)+.06*sin(TAU*(3.*gPh+u*2.))),ln=B.y*.16*sin(TAU*(2.*gPh+u+.2))*gMv;
+   float cy=-HH*.9+hh+(HH*1.8-2.*hh)*(n>1.?fi/(n-1.):.5)+sq*hh*.35;
+   vec2 b=vec2(HW*(.58+.3*h)*(1.+sq),hh*(1.-sq*1.2)),v=q-vec2((h21(vec2(fi,8.))-.5)*HW*.2,cy);
+   float yy=clamp(v.y/b.y,-1.,1.);v.x-=ln*b.y*yy;v.x/=1.-.09*yy;
+   /* pudding mould: domed top, fluted sides, soft foot */
+   float r0=min(b.x,b.y),fl=5.+floor(h*4.),fx=asin(clamp(v.x/b.x,-1.,1.));
+   vec2 vf=v;vf.y+=r0*.07*cos(fx*fl*2.)*(1.-.6*yy);
+   float d=sdRBox(vf,b,r0*(vf.y>0.?.98:.42));
+   vec4 t=vec4(0.);if(gShadow>0.){float sh=gShadow*.3*(1.-smoothstep(0.,.05,d));acc=vec4(acc.rgb*(1.-sh),sh+acc.a*(1.-sh));}
+   float gs=gShadow;gShadow=0.;lay(t,d,v/b,u,fi,0.,1.);gShadow=gs;if(t.a<=0.)continue;
+   vec3 cs=t.rgb/t.a*(1.-.16*(.5-.5*cos(fx*fl*2.))*smoothstep(.0,r0*.5,-d)),cb=acc.a>0.?acc.rgb/acc.a:vec3(0.);float al=t.a*B.z;
+   vec3 bl=mix(cs,dk>.5?1.-(1.-cs)*(1.-cb):cs*cb,.72);
+   acc=vec4(cs*al*(1.-acc.a)+acc.rgb*(1.-al)+al*acc.a*bl,al+acc.a*(1.-al));
+   /* wet highlight that follows the edge at the top left, a dot after it, a lit rim below */
+   float bd=smoothstep(.16,.2,-d/r0)*(1.-smoothstep(.3,.34,-d/r0))*step(0.,vf.y),hx=v.x/b.x;
+   float hl=bd*(smoothstep(-.86,-.8,hx)*(1.-smoothstep(-.42,-.38,hx))+smoothstep(-.32,-.29,hx)*(1.-smoothstep(-.24,-.21,hx)));
+   float rm=smoothstep(-r0*.3,0.,d)*smoothstep(.1,1.,-v.y/b.y)*.4;
+   acc.rgb+=(vec3(acc.a)-acc.rgb)*clamp(hl*.8+rm,0.,1.)*t.a;}
+ }else if(ty==18){ /* candy: lollipops, striped balls, wrapped sweets */
+  float cw=2.*HW/n,S=floor(B.x+.5);vec2 g0=vec2(floor((q.x+HW)/cw),floor((HH-q.y)/cw));
+  for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){vec2 id=g0+vec2(i,j);
+   float h=h21(id+.5),h2=h21(id+11.5),h3=h21(id+23.5),dr=h2>.5?1.:-1.,rr=cw*(.36+.13*h3);
+   vec2 c=vec2(-HW+(id.x+.5)*cw+(h2-.5)*cw*.12,HH-(id.y+.5+.5*mod(id.x,2.))*cw),v=q-c;
+   if(length(v)>cw*1.35)continue;
+   float ph=TAU*(gPh*dr+h2),fo=h3*2.;vec3 nn;float d,st,rl;
+   #define FOLD(x) abs(mod((x)+fo,2.)-1.)
+   if(h<.4){ /* lollipop on a stick */
+    float sd=max(abs(v.x)-cw*.035,abs(v.y+rr+cw*.3)-cw*.34);lay(acc,sd,vec2(v.x/cw/.035,0.),FOLD(.9),0.,0.,1.);
+    rl=length(v)/rr;d=length(v)-rr;st=cos(atan(v.y,v.x)*S+rl*B.y*9.+ph);nn=vec3(v/rr*.8,sqrt(max(1.-rl*rl*.64,.02)));
+   }else{float R=h<.72?rr:rr*.72;
+    if(h>=.72){ /* wrapper: two pleated fans */
+     float ta=(h2-.5)*2.;vec2 t=rot(ta)*v;float x=abs(t.x),w=(x-R*.75)*.95;
+     float wd=max(abs(t.y)-w,max(x-cw*.56+.035*cw*cos(t.y/cw*60.),R*.7-x));float pl=t.y/max(w,1e-3);
+     lay(acc,wd,vec2(pl,0.),FOLD(.35+.3*(.5+.5*cos(pl*9.))),0.,0.,1.);}
+    rl=length(v)/R;d=length(v)-R;vec2 b2=rot((h2-.5)*2.+.5)*v/R;float z=sqrt(max(1.-rl*rl,0.));
+    st=cos(atan(b2.x,z)*2.*floor(S*.5+1.)+b2.y*B.y*3.+ph);nn=vec3(v/R,z+.02);}
+   float ss=smoothstep(-.12,.12,st),na=mix(.1+.3*rl,.62+.33*rl,ss);
+   lay(acc,d,v/rr,FOLD(na),0.,0.,1.);
+   gloss(acc,1.-smoothstep(0.,PX,d),nn,B.z);}
  }
  return acc;
 }
@@ -661,11 +752,42 @@ if(gl){
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
 }
 function hex2rgb(h){h=h.replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');const n=parseInt(h,16);return [(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
+/* Balloon letters: the large text is solved as an inflated membrane (Poisson, coarse to fine) on a small grid.
+   Only re-solved when the mask itself changes, so a still title costs one readback per frame. */
+const balloon=()=>P.tshow!==false&&(P.forms[0].type==='balloon'||((P.comb>0||P.tmode==='binside')&&P.forms[1].type==='balloon'));
+const HB={cv:document.createElement('canvas'),tex:null,sig:'',u:[]};HB.cx=HB.cv.getContext('2d',{willReadFrequently:true});
+function heightTex(){
+  gl.activeTexture(gl.TEXTURE1);
+  if(!HB.tex){HB.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,HB.tex);
+    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,1,1,0,gl.RED,gl.FLOAT,new Float32Array(1))}
+  gl.bindTexture(gl.TEXTURE_2D,HB.tex);gl.uniform1i(U('uHgt'),1);
+  if(balloon()){
+    const k=512/Math.max(RW,RH),W=Math.round(RW*k/8)*8,H=Math.round(RH*k/8)*8;
+    if(HB.cv.width!==W||HB.cv.height!==H){HB.cv.width=W;HB.cv.height=H}
+    HB.cx.clearRect(0,0,W,H);HB.cx.imageSmoothingQuality='high';HB.cx.drawImage(dcv,0,0,W,H);
+    const px=HB.cx.getImageData(0,0,W,H).data;let h=2166136261;for(let i=3;i<px.length;i+=4)h=Math.imul(h^px[i],16777619);
+    const sig=W+'x'+H+':'+h;
+    if(sig!==HB.sig){HB.sig=sig;
+      let m=new Float32Array(W*H);for(let i=0;i<m.length;i++)m[i]=px[i*4+3]/255;
+      const lv=[{m,w:W,h:H}];
+      for(let l=1;l<4;l++){const a=lv[l-1],w=a.w>>1,hh=a.h>>1,b=new Float32Array(w*hh);
+        for(let y=0;y<hh;y++)for(let x=0;x<w;x++){const o=y*2*a.w+x*2;b[y*w+x]=(a.m[o]+a.m[o+1]+a.m[o+a.w]+a.m[o+a.w+1])/4}lv.push({m:b,w,h:hh})}
+      let u=null;
+      for(let l=3;l>=0;l--){const {m,w,h}=lv[l],c=1/h,s=c*c*100,n=new Float32Array(w*h); /* cell in poster heights; stored ×100 */
+        if(u){const pw=w>>1;for(let y=0;y<h;y++)for(let x=0;x<w;x++)n[y*w+x]=u[(y>>1)*pw+(x>>1)]*m[y*w+x]}
+        for(let it=0,N=l===3?60:l===0?14:26;it<N;it++){const om=it<3?1:1.5;
+          for(let y=1;y<h-1;y++)for(let i=y*w+1,e=y*w+w-1;i<e;i++){const q=m[i];if(q<.02)continue;n[i]+=om*(q*(n[i-1]+n[i+1]+n[i-w]+n[i+w]+s)*.25-n[i]);if(n[i]<0)n[i]=0}}
+        u=n}
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);gl.texImage2D(gl.TEXTURE_2D,0,gl.R16F,W,H,0,gl.RED,gl.FLOAT,u)}
+  }
+  gl.activeTexture(gl.TEXTURE0);
+}
 function renderGrad(ph){
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,RW,RH);gl.useProgram(PROG);
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,txTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,gl.RGBA,gl.UNSIGNED_BYTE,dcv);gl.generateMipmap(gl.TEXTURE_2D);
-  gl.uniform1i(U('uTxt'),0);
+  gl.uniform1i(U('uTxt'),0);heightTex();const bal=balloon();
   gl.uniform2f(U('uRes'),RW,RH);gl.uniform1f(U('uT'),ph);gl.uniform1f(U('uSeed'),(P.seed+auSeedOff())%1000);
   gl.uniform1f(U('uAA'),(exporting||P.aa)?2:1);
   const lod=Math.log2(RH/1200);gl.uniform1f(U('uLod'),lod);
@@ -684,9 +806,9 @@ function renderGrad(ph){
   const pw=ph-Math.floor(ph); /* wrapped: flat steps flip on float noise otherwise */
   gl.uniform1f(U('uGAnim'),P.gamp*Math.sin(TAU*pw)+(cyclic?P.gcyc*pw:0));
   gl.uniform1f(U('uGrain'),P.grain);gl.uniform1f(U('uHalf'),P.half);gl.uniform1f(U('uContr'),P.contr);gl.uniform1f(U('uSat'),P.sat);
-  gl.uniform1i(U('uTMode'),(GLASS_K.includes(P.tmode)||(P.tmode==='window'&&!P.tshow)?0:TMK.indexOf(P.tmode)));gl.uniform1f(U('uTAmt'),P.tamt);
+  gl.uniform1i(U('uTMode'),(bal&&P.tmode!=='binside'||GLASS_K.includes(P.tmode)||(P.tmode==='window'&&!P.tshow)?0:TMK.indexOf(P.tmode)));gl.uniform1f(U('uTAmt'),P.tamt);
   gl.uniform1f(U('uTBlur'),P.tblur>0?Math.max(0,P.tblur+lod):0);
-  gl.uniform1i(U('uGN'),3);gl.uniform1i(U('uGMode'),P.tshow===false?0:P.tmode===GLASS_K[0]?1:P.tmode==='lglass'?2:0);gl.uniform1f(U('uGAmt'),P.tamt);
+  gl.uniform1i(U('uGN'),3);gl.uniform1i(U('uGMode'),P.tshow===false||bal?0:P.tmode===GLASS_K[0]?1:P.tmode==='lglass'?2:0);gl.uniform1f(U('uGAmt'),P.tamt);
   gl.uniform1f(U('uGLod'),Math.max(0,(P.tmode==='lglass'?3:3.5)+(P.tblur||0)*.5+Math.log2(RH/1200)));gl.uniform1f(U('uGDisp'),P.tdisp??.7);gl.uniform1f(U('uGFrost'),P.tfrost??0);
   gl.drawArrays(gl.TRIANGLES,0,3);
 }
@@ -1059,7 +1181,7 @@ function layoutText(W,H,ph){
 function drawTextTop(c,L,W,H){
   c.save();c.globalCompositeOperation=P.rblend;
   L.items.forEach(it=>{if(!inMask(it))drawItem(c,it)});
-  if(P.tfill==='solid'||P.tmode==='none')c.drawImage(dcv,0,0);
+  if(!balloon()&&(P.tfill==='solid'||P.tmode==='none'))c.drawImage(dcv,0,0);
   c.restore();
   const G=L.G;
   if(P.grid&&!exporting){c.save();c.globalAlpha=.5;c.strokeStyle='#ff2bd6';c.lineWidth=Math.max(1,G.u*.8);
@@ -1166,7 +1288,7 @@ function hsl(h,s,l){s/=100;l/=100;const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n
 /* forms that fill the page work best as the under-layer B */
 const FIELDS=['field','burst','tiles'];
 function randForm(i,type){
-  type=type||pick(i===0?FKEYS.filter(k=>k!=='field'):[...FKEYS.filter(k=>k!=='fans'),'field','field','burst']); /* fans only as the main form */
+  type=type||pick(i===0?FKEYS.filter(k=>k!=='field'&&(k!=='balloon'||P.tshow)):[...FKEYS.filter(k=>k!=='fans'&&k!=='balloon'),'field','field','burst']); /* fans only as the main form */
   const d=FORMS[type],f=mkForm(type);
   f.n=rq(d.cnt);f.p=d.ps.map(rq);
   f.ang=pick([0,0,0,0,0,0,180,90,90,-90,45,-30,15]);
@@ -1183,12 +1305,18 @@ function randForm(i,type){
   if(type==='split')f.step=pick([.25,.4,-.3,.5]);
   /* fans grow from an edge and fill the page: no tilt, no shift, gradient along the petal */
   if(type==='fans'){f.ang=pick([0,0,0,180]);f.sz=1;f.x=f.y=0;f.axis=0;f.off=0;f.spread=+rf(.9,1.2).toFixed(2);f.step=+rf(.03,.09).toFixed(3);f.shadow=+rf(.25,.6).toFixed(2);f.soft=0;f.line=0}
+  if(type==='balloon'){f.n=pick([1,1,1,2,4]);f.ang=0;f.sz=1;f.x=f.y=0;if(f.n>1&&!f.step)f.step=pick([.12,.2,-.15])} /* sits where the title is laid out */
+  if(type==='jelly'&&!f.step)f.step=pick([.12,.16,.22,-.14]); /* layers need different colours to mix */
   P.forms[i]=f;
 }
+/* free random; balloon letters only need large type (Form B inside would paint over them) */
+function balloonFix(){if(!P.tshow||P.forms[0].type!=='balloon')return;
+  if(!['giant','cells','stack','bleed'].includes(P.tpl))P.tpl=pick(['giant','giant','cells','stack']);
+  if(P.tmode==='binside')P.tmode='shift'}
 function randComb(){P.comb=pick([0,0,0,0,0,1,1,1,1,2,3,4,5,6,7]);P.cmix=+rf(.1,.8).toFixed(2);
   if((P.comb===1||P.comb===0)&&R()<.6)randForm(1,pick(FIELDS));
   if((P.comb===3||P.comb===4)&&FIELDS.includes(P.forms[1].type))randForm(1,pick(FKEYS.filter(k=>!FIELDS.includes(k))))}
-function randForms(){randForm(0);randForm(1);randComb();P.seed=ri(1,99999)}
+function randForms(){randForm(0);randForm(1);randComb();P.seed=ri(1,99999);balloonFix()}
 const WPICK=['liquify','liquify','liquify','liquify','wave','wave','wave','swirl','swirl','lens','lens','ripple','kaleido','steps','fold','polar','tile','shear'];
 function randWarp(i){
   const type=pick(WPICK),d=WARPS[type],w=mkWarp(type,R()<[.3,.08][i]);
@@ -1214,7 +1342,8 @@ function randColors(){
   P.grain=R()<.5?+rf(.04,.3).toFixed(2):0;P.half=R()<.1?+rf(.3,.8).toFixed(2):0;P.contr=1;P.sat=1;
 }
 function randAll(){randLayout();randRMotion();randForms();randWarps();randText();randColors();
-  if(!['none','displace'].includes(P.tmode)&&P.tfill==='none'&&(P.tmode==='window'||R()<.75))P.tpl=P.tmode==='window'||P.tmode==='glyph'?pick(['giant','giant','cells']):pick(['giant','giant','giant','cells','vertical','axis','bleed','stack'])}
+  if(!['none','displace'].includes(P.tmode)&&P.tfill==='none'&&(P.tmode==='window'||R()<.75))P.tpl=P.tmode==='window'||P.tmode==='glyph'?pick(['giant','giant','cells']):pick(['giant','giant','giant','cells','vertical','axis','bleed','stack']);
+  balloonFix()}
 
 
 /* ================= UI ================= */
@@ -1434,7 +1563,8 @@ function buildUI(){
       if(P.comb===5)cRange(d,P,'cmix',0,1,.01,'Slice width');
       if(!P.comb&&P.tmode!=='binside')d.append(el('div',{className:'hint',textContent:'B is off: choose a Combine mode, or the Form B inside text interaction.'}));
     }
-    cSel(d,f,'type',FKEYS.map(k=>[k,FORMS[k].n]),'Form',()=>{const n=FORMS[f.type];f.p=n.ps.map(q=>q[4]);f.n=n.cnt[4];f.axis=n.ax;buildUI()});
+    cSel(d,f,'type',FKEYS.map(k=>[k,FORMS[k].n]),'Form',()=>{const n=FORMS[f.type];f.p=n.ps.map(q=>q[4]);f.n=n.cnt[4];f.axis=n.ax;if(f.type==='jelly'){f.step=.16;f.spread=.5}if(f.type==='lava')f.step=.05;if(f.type==='balloon'){f.sz=1;f.ang=f.x=f.y=0}buildUI()});
+    if(f.type==='balloon')d.append(el('div',{className:'hint',textContent:'The large title itself is inflated, so it needs a layout with big type (Giant title, Letter cells).'}));
     const c=df.cnt;cRange(d,f,'n',c[1],c[2],c[3],c[0]);
     df.ps.forEach((q,j)=>cRange(d,f.p,j,q[1],q[2],q[3],q[0]));
     cRange(d,f,'sz',.3,3,.01,'Size');
