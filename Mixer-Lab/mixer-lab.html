@@ -1351,7 +1351,7 @@ function autoPlate(force,late){
   const off=P.autoplate===false||!P.tshow||P.band||P.rblend!=='source-over';
   if(off){if(P.splate){P.splate=false;_plSave()}return}
   const sig=_plKey();if(late?sig!==_plSig:(sig===_plSig&&!force))return;_plSig=sig;
-  const poor=plateMeasure();
+  let poor;try{poor=plateMeasure()}finally{dirty=true} /* measuring leaves the text-free poster on the canvas: redraw it, also when paused */
   if(poor!==!!P.splate){P.splate=poor;_plSave();try{render(typeof phase==='function'?phase():0)}catch(e){}}
   if(!late){clearTimeout(_plT2);_plT2=setTimeout(()=>{try{autoPlate(false,true)}catch(e){}},900)} /* second look: photos and textures may still have been loading */
 }
