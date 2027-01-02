@@ -828,9 +828,11 @@ function tplItems(name,G,T){
     add({k:'date',s:[T.date,T.place].filter(Boolean).join('\n'),x:G.right,vb:G.bottom,sz:S*1.05,al:'right',mw:span(c/2)*.85,ls:.1});
     break}
   case 'lineup':{ /* Bromberg: title and date as a pair on top, the rest as one big run-on block at the foot */
-    const rest=D.slice(3),list=rest.length>=2,top=list?T.title:T.sub,ts=Math.min(M*2.2,fit(top,tw,span(c*.55)),fit(T.date,tw,span(c*.4)));
-    const t=add({k:list?'title':'sub',s:top,x:G.x(0),y:G.y(0),sz:ts,wt:tw,lh:1,big:true});
-    const d=add({k:'date',s:T.date,x:G.right,y:G.y(0),sz:ts,wt:tw,lh:1,al:'right',big:true});
+    const rest=D.slice(3),list=rest.length>=2,top=list?T.title:T.sub,pw=span(c*.55),qw=span(c*.4);let ts=Math.min(M*2.2,fit(top,tw,pw),fit(T.date,tw,qw)),tp=top,dt=T.date;
+    if(ts<S*1.25){ /* a long line folds at a readable size instead of shrinking; both blocks keep one size */
+      ts=Math.min(fitWrap(top,tw,S*1.5,pw,G.H*.25).sz,fitWrap(T.date,tw,S*1.5,qw,G.H*.25).sz);tp=fitWrap(top,tw,ts,pw,G.H).s;dt=fitWrap(T.date,tw,ts,qw,G.H).s}
+    const t=add({k:list?'title':'sub',s:tp,x:G.x(0),y:G.y(0),sz:ts,wt:tw,lh:tp===top?1:1.1,big:true});
+    const d=add({k:'date',s:dt,x:G.right,y:G.y(0),sz:ts,wt:tw,lh:dt===T.date?1:1.1,al:'right',big:true});
     add({k:'place',s:T.place,x:G.right,y:(T.date?end(d):G.y(0))+S*.9,sz:S,al:'right',mw:span(c*.4)});
     if(list)add({k:'sub',s:T.sub,x:G.x(0),y:end(t)+S*.9,sz:S,mw:span(c*.55)});
     else if(rest.length)add({k:'credit',s:rest.join('\n'),x:G.x(0),y:end(t)+S*.9,sz:S,mw:span(c*.55)});
@@ -991,7 +993,7 @@ function drawReadable(c,W,H,ph,pre){
 }
 
 /* ================= main render ================= */
-function render(ph,dt){
+function render(ph,dt=1/60){
   ensureSize();applyVariations();
   drawSource(sctx,RW,RH,ph);
   ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
@@ -1069,7 +1071,7 @@ function plateRects(items){const out=[],U=RH*.034;
     out.push(it.rot?{x:it.x+ly0,y:it.y-lx1,w:ly1-ly0,h:lx1-lx0}:{x:it.x+lx0,y:it.y+ly0,w:lx1-lx0,h:ly1-ly0})}
   return out}
 function plateMeasure(){
-  const sv=P.tshow;P.tshow=true;let L;try{L=layoutText(RW,RH,0)}finally{P.tshow=sv}
+  const sv=P.tshow;P.tshow=true;let L;try{L=typeof layoutText==='function'?layoutText(RW,RH,0):prepReadable(RW,RH,0)}finally{P.tshow=sv}
   const rs=plateRects(L.items);if(!rs.length)return false;
   const SW=220,SH=Math.max(1,Math.round(SW*RH/RW)),k=SW/RW,sc=Object.assign(document.createElement('canvas'),{width:SW,height:SH}),sx=sc.getContext('2d',{willReadFrequently:true}),per=rs.map(()=>[]);
   for(const ph of [0,.5]){const t0=performance.now();P.tshow=false;try{render(ph)}finally{P.tshow=sv}

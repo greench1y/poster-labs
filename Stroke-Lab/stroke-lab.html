@@ -247,7 +247,7 @@ function mkSlot(o={}){return Object.assign({on:true,lay:0,shape:0,field:'flow',D
 const DEF={tfrost:0,tdisp:.7,wall:false,wallN:5,wallMode:'mix',wallPeople:2,wallTex:true,
  fmt:'3:4',q:.75,aa:true,loop:8,seed:1234,
  title:'Open Jam #30',desc:'Noise Kitchen\n2.12.2026 / 18:00\nKino, Petrohradská\n@noise.kitchen',
- tpl:'giant',rfont:'Inter',tw:900,tspan:1,body:14,mid:2.4,lead:1.15,cols:8,rows:12,margin:38,gutter:12,stairs:0,lmode:'stairs',wspread:1,wseed:1,rcase:'upper',rcol:'text',band:false,autoplate:true,splate:false,rblend:'source-over',grid:false,
+ tpl:'giant',rfont:'Inter',tw:900,tls:0,bodyF:'inter',tspan:1,body:14,mid:2.4,lead:1.15,cols:8,rows:12,margin:38,gutter:12,stairs:0,lmode:'stairs',wspread:1,wseed:1,rcase:'upper',rcol:'text',band:false,autoplate:true,splate:false,rblend:'source-over',grid:false,
  rax:{},
  rmo:'none',rmoAmt:.5,rmoSpd:1,
  tshow:true,tmode:'thick',tamt:.7,tblur:1,tfill:'none',tsrc:'big',
@@ -922,9 +922,11 @@ function tplItems(name,G,T){
     add({k:'date',s:[T.date,T.place].filter(Boolean).join('\n'),x:G.right,vb:G.bottom,sz:S*1.05,al:'right',mw:span(c/2)*.85,ls:.1});
     break}
   case 'lineup':{ /* Bromberg: title and date as a pair on top, the rest as one big run-on block at the foot */
-    const rest=D.slice(3),list=rest.length>=2,top=list?T.title:T.sub,ts=Math.min(M*2.2,fit(top,tw,span(c*.55)),fit(T.date,tw,span(c*.4)));
-    const t=add({k:list?'title':'sub',s:top,x:G.x(0),y:G.y(0),sz:ts,wt:tw,lh:1,big:true});
-    const d=add({k:'date',s:T.date,x:G.right,y:G.y(0),sz:ts,wt:tw,lh:1,al:'right',big:true});
+    const rest=D.slice(3),list=rest.length>=2,top=list?T.title:T.sub,pw=span(c*.55),qw=span(c*.4);let ts=Math.min(M*2.2,fit(top,tw,pw),fit(T.date,tw,qw)),tp=top,dt=T.date;
+    if(ts<S*1.25){ /* a long line folds at a readable size instead of shrinking; both blocks keep one size */
+      ts=Math.min(fitWrap(top,tw,S*1.5,pw,G.H*.25).sz,fitWrap(T.date,tw,S*1.5,qw,G.H*.25).sz);tp=fitWrap(top,tw,ts,pw,G.H).s;dt=fitWrap(T.date,tw,ts,qw,G.H).s}
+    const t=add({k:list?'title':'sub',s:tp,x:G.x(0),y:G.y(0),sz:ts,wt:tw,lh:tp===top?1:1.1,big:true});
+    const d=add({k:'date',s:dt,x:G.right,y:G.y(0),sz:ts,wt:tw,lh:dt===T.date?1:1.1,al:'right',big:true});
     add({k:'place',s:T.place,x:G.right,y:(T.date?end(d):G.y(0))+S*.9,sz:S,al:'right',mw:span(c*.4)});
     if(list)add({k:'sub',s:T.sub,x:G.x(0),y:end(t)+S*.9,sz:S,mw:span(c*.55)});
     else if(rest.length)add({k:'credit',s:rest.join('\n'),x:G.x(0),y:end(t)+S*.9,sz:S,mw:span(c*.55)});
