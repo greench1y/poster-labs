@@ -45,7 +45,7 @@ summary button.dice svg{width:17px;height:17px}
 summary input.hdr{margin:0 0 0 6px;cursor:pointer}
 summary:not(:has(.dice))>input.hdr{margin-left:auto}
 details.off>summary{color:var(--mut)}
-details.off>*:not(summary){opacity:.5}
+details.off:not([data-sec=text]):not([data-sec=audio])>*:not(summary),.row[hidden],.subh[hidden],details[hidden]{display:none!important}
 .row{display:grid;grid-template-columns:88px 1fr 34px;gap:10px;align-items:center;margin:7px 0}
 .row.wide{grid-template-columns:88px 1fr}
 .row label{color:var(--mut);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -245,7 +245,7 @@ const PALETTES=[
 
 function mkWarp(type,on,o={}){return Object.assign({on,type,op:0,p:WARPS[type].ps.map(q=>q[4]),sp:0,pu:0},o)}
 function mkSlot(type,on,o={}){const d=GENS[type];return Object.assign({on,type,op:0,D:d.D[4],p:d.ps.map(q=>q[4]),ang:0,cx:0,cy:0,cross:0,cr:1,wrel:0,w:1.4,rw:.5,wmode:0,wamt:.6,cmode:0,ink:0,mv:0,spin:0,morph:0},o)}
-const DEF={tfrost:0,tdisp:.7,wall:false,wallN:5,wallMode:'mix',wallPeople:2,wallTex:true,
+const DEF={tlh:0,tfrost:0,tdisp:.7,wall:false,wallN:5,wallMode:'mix',wallPeople:2,wallTex:true,
  fmt:'3:4',q:.75,aa:true,loop:8,seed:1234,
  title:'Open Jam #30',desc:'Noise Kitchen\n2.12.2026 / 18:00\nKino, Petrohradská\n@noise.kitchen',
  tpl:'giant',rfont:'Inter',tw:900,tls:0,bodyF:'inter',tspan:1,body:14,mid:2.4,lead:1.15,cols:8,rows:12,margin:38,gutter:12,stairs:0,lmode:'stairs',wspread:1,wseed:1,rcase:'upper',rcol:'text',band:false,autoplate:true,splate:false,rblend:'source-over',grid:false,
@@ -717,6 +717,8 @@ function tplItems(name,G,T){
     if(!empty&&!o.big&&!o.rot){const aw=o.mw??(o.al==='right'?o.x-G.m:o.al==='center'?2*Math.min(o.x-G.m,G.right-o.x):G.right-o.x);if(aw>o.sz*2){o.s=wrapTo(o.s,o.wt,o.sz,aw);
       /* a single word longer than the space can't fold: shrink it to fit */
       mctx.font=`${o.wt} ${o.sz}px ${BODY_FAM}`;const mw=Math.max(...o.s.split('\n').map(l=>mctx.measureText(l).width));if(mw>aw)o.sz*=aw/mw;if(o.mw||o.s.includes('\n'))o.rw=aw}}
+    if(P.tlh&&o.k==='title'&&o.s.includes('\n')){const n=o.s.split('\n').length-1,room=(o.rot?span(c*.4):o.vb!=null?o.vb-G.m:G.bottom-o.y)*(o.rot?1:.62);
+      o.lh=Math.max(.02,P.tlh>0?Math.max(o.lh,Math.min(o.lh+P.tlh,(room/o.sz-CAP)/n)):o.lh+P.tlh)}
     if(o.vb!=null)o.y=o.vb-blockH(o);if(!empty)it.push(o);return o};
   const D=T.D||[];
   /* every description line its own element, spread over up to 4 columns, bottom-aligned */
@@ -814,9 +816,9 @@ function tplItems(name,G,T){
     if(!T0.includes('\n')&&lines.length>5){const w=lines;lines=[];for(let i=0;i<w.length;i+=2)lines.push(w.slice(i,i+2).join(' '))}
     if(lines.length){
       const foot=footH(),avail=G.H-2*G.m-foot,szs0=lines.map(l=>fit(l,tw,G.span(c))),szs=szs0.map(()=>Math.min(...szs0)); /* one size for every line */
-      const tot=szs.reduce((a,s)=>a+s*CAP,0),raw=(avail-G.g*(lines.length-1))/Math.max(1,tot),sy=clamp(raw,.3,1.25);
+      const tot=szs.reduce((a,s)=>a+s*CAP,0),s0=(avail-G.g*(lines.length-1))/Math.max(1,tot),tld=P.tlh||0,raw=tld?(avail-G.g*(lines.length-1))/Math.max(szs[0]*.3,tot+tld*szs[0]*(lines.length-1)):s0,sy=clamp(tld<0?Math.min(raw,Math.max(s0,1)):raw,.3,1.25);
       if(raw<.3)for(let i=0;i<szs.length;i++)szs[i]*=raw/.3; /* still too tall: smaller, never off the sheet */
-      let y=G.m;lines.forEach((l,i)=>{add({k:'title',s:l,x:G.x(0),y,sz:szs[i],wt:tw,lh:1,sy});y+=szs[i]*CAP*sy+G.g});
+      let y=G.m;lines.forEach((l,i)=>{add({k:'title',s:l,x:G.x(0),y,sz:szs[i],wt:tw,lh:1,sy});y+=szs[i]*(CAP+tld)*sy+G.g});
     }
     footer();
     break}
@@ -850,8 +852,8 @@ function tplItems(name,G,T){
   case 'bleed':{ /* Japan Brand: the title on its side, bigger than the sheet, cropped by the edges; small block at the foot */
     const T0=T.title.trim(),ls=(T0.includes('\n')?T0.split('\n'):split2(T0)).map(x=>x.trim()).filter(Boolean),n=ls.length;
     let used=0;
-    if(n){const sz=Math.min(G.W*.6/n,...ls.map(l=>fit(l,tw,G.H*1.1)));used=n*sz;
-      ls.forEach((l,i)=>add({k:'title',s:l,x:G.W-G.m*.25-i*sz,y:-G.H*.03*(i%2?2:1),sz,wt:tw,lh:1,rot:Math.PI/2}))}
+    if(n){const tl=1+(P.tlh||0),sz=Math.min(G.W*.6/((n-1)*Math.max(1,tl)+1),...ls.map(l=>fit(l,tw,G.H*1.1)));used=((n-1)*Math.max(0,tl)+1)*sz;
+      ls.forEach((l,i)=>add({k:'title',s:l,x:G.W-G.m*.25-i*sz*tl,y:-G.H*.03*(i%2?2:1),sz,wt:tw,lh:1,rot:Math.PI/2}))}
     const bw=Math.max(span(2),G.W-used-G.m*2.5);let vb=G.bottom;
     for(let j=D.length-1;j>=0;j--){const o=add({k:'sub',s:D[j],x:G.x(0),vb,sz:j?S:S*1.35,wt:j?400:700,mw:bw});vb=o.y-S*(j===1?.9:.35)}
     break}
@@ -887,8 +889,8 @@ function tplItems(name,G,T){
   case 'stack':{ /* Mens alors: condensed title stacked down the left, the information in a narrow centred column on the right */
     const T0=T.title.trim(),lines=(T0.includes('\n')?T0.split('\n'):T0.split(/\s+/)).map(x=>x.trim()).filter(Boolean);
     const cl=Math.min(c-1,Math.max(1,Math.round(c*.7))),tw2=G.span(cl)-G.g*.5;
-    if(lines.length){const avail=G.H-2*G.m,szs0=lines.map(l=>fit(l,tw,tw2)),szs=szs0.map(()=>Math.min(...szs0)),tot=szs.reduce((a,s)=>a+s*CAP,0),sy=clamp((avail-G.g*(lines.length-1))/Math.max(1,tot),.3,1.25);
-      let y=G.m;lines.forEach((l,i)=>{add({k:'title',s:l,x:G.x(0),y,sz:szs[i],wt:tw,lh:1,sy});y+=szs[i]*CAP*sy+G.g})}
+    if(lines.length){const avail=G.H-2*G.m,szs0=lines.map(l=>fit(l,tw,tw2)),szs=szs0.map(()=>Math.min(...szs0)),tot=szs.reduce((a,s)=>a+s*CAP,0),s0=(avail-G.g*(lines.length-1))/Math.max(1,tot),tld=P.tlh||0,raw=tld?(avail-G.g*(lines.length-1))/Math.max(szs[0]*.3,tot+tld*szs[0]*(lines.length-1)):s0,sy=clamp(tld<0?Math.min(raw,Math.max(s0,1)):raw,.3,1.25);if(raw<.3)for(let i=0;i<szs.length;i++)szs[i]*=Math.max(0,raw)/.3;
+      let y=G.m;lines.forEach((l,i)=>{add({k:'title',s:l,x:G.x(0),y,sz:szs[i],wt:tw,lh:1,sy});y+=szs[i]*(CAP+tld)*sy+G.g})}
     const rx=G.x(cl)+G.g*.5,rw=G.right-rx,cx=rx+rw/2;let y=G.y(0);
     [[T.sub,S*1.1,700],[T.date,Math.min(M*1.3,fit(T.date,700,rw,false)),700],[T.place,S,500],[T.credit,S*.85,400]].forEach(([s0,sz,wt])=>{if(!s0)return;const o=add({k:'sub',s:s0,x:cx,y,sz,wt,al:'center',mw:rw});y=end(o)+S*1.3});
     break}
@@ -1107,7 +1109,7 @@ const TYPE_STYLES=[
  ['Quiet',()=>({tpl:pick(['footnote', 'program', 'schedule', 'labels', 'running', 'steps', 'margin', 'spine', 'caption', 'quad']),rmo:'none',rfont:pick(['Inter','Helvetica','Space Grotesk','IBM Plex Sans']),tw:pick([500,700]),rcase:pick(['none','upper']),tls:t2(rf(0,.06)),bodyF:'inter',stairs:0}),3],
 ];
 function applyType(){const bag=TYPE_STYLES.filter(t=>TEMPLATES[t[1]().tpl]).flatMap(t=>Array(t[2]).fill(t)),st=pick(bag),o=st[1]();
-  if(USERF[P.rfont]||(o.rfont&&!READ_FONTS[o.rfont]))delete o.rfont;if(o.rfont&&o.rfont!==P.rfont)P.rax={};Object.assign(P,o);P.tstyle=st[0]}
+  if(USERF[P.rfont]||(o.rfont&&!READ_FONTS[o.rfont]))delete o.rfont;if(o.rfont&&o.rfont!==P.rfont)P.rax={};Object.assign(P,o);P.tlh=R()<.25?t2(rf(-.14,-.02)):0;P.tstyle=st[0]}
 /* small-title styles need a solid title: with fill None it would vanish. Wraps the lab's own randAll */
 const SMALL_TPL=['tracked','broken','book','lineup','footnote','program','schedule','labels','running','steps','margin','spine','caption','quad'];
 if(typeof randAll==='function'){const ra0=randAll;randAll=function(...a){const r=ra0.apply(this,a);if(P.tfill==='none'&&SMALL_TPL.includes(P.tpl))P.tfill='solid';return r}}
@@ -1220,7 +1222,7 @@ function cFont(d,key,map,target,vals){
   s.onchange=()=>{if(s.value==='__load'){s.value=P[key];fontTarget=target;$('#fFont').click();return}P[key]=s.value;changed();buildUI()};
   rowEl(d,'Font',s);
   const ax=axesOf(P[key]);
-  ax.forEach(a=>{if(vals[a.tag]==null)vals[a.tag]=a.def;cRange(d,vals,a.tag,a.min,a.max,(a.max-a.min)>20?1:.01,a.name)});
+  ax.forEach(a=>{if(vals[a.tag]==null)vals[a.tag]=a.def;cRange(d,vals,a.tag,a.min,a.max,(a.max-a.min)>20?1:.01,a.name,null,a.def)});
   if(ax.length){const b=el('button',{textContent:'Reset axes'});b.onclick=()=>{ax.forEach(a=>vals[a.tag]=a.def);changed();buildUI()};rowEl(d,'',b)}
 }
 /* ===== saved variants:begin ===== */
@@ -1366,7 +1368,7 @@ function buildUI(){
   cFont(d,'rfont',READ_FONTS,'read',P.rax);
   if(!axesOf(P.rfont).some(a=>a.tag==='wght'))cSel(d,P,'tw',[[300,'Light'],[400,'Regular'],[500,'Medium'],[700,'Bold'],[900,'Black']],'Title weight');
   cRange(d,P,'tspan',.3,1,.01,'Title span');
-  cRange(d,P,'tls',-.08,.6,.01,'Title tracking');
+  cRange(d,P,'tls',-.08,.6,.01,'Title tracking');cRange(d,P,'tlh',-1,1,.01,'Title leading');
   cSel(d,P,'bodyF',[['inter','Inter'],['title','Same as title']],'Small text');
   cRange(d,P,'body',8,30,1,'Body size');
   cRange(d,P,'lead',.9,1.6,.01,'Leading');
@@ -1402,7 +1404,7 @@ function buildUI(){
     cSel(d,s,'type',GKEYS.map(k=>[k,GENS[k].n]),'Field',()=>{const n=GENS[s.type];s.p=n.ps.map(q=>q[4]);s.D=n.D[4];s.op=0;buildUI()});
     cSel(d,s,'op',df.ops.map((m,j)=>[j,m]),'Variant');
     cRange(d,s,'D',df.D[1],df.D[2],1,df.D[0]);
-    df.ps.forEach((q,j)=>cRange(d,s.p,j,q[1],q[2],q[3],q[0]));
+    df.ps.forEach((q,j)=>cRange(d,s.p,j,q[1],q[2],q[3],q[0],null,q[4]));
     cRange(d,s,'ang',-90,90,1,'Angle');
     cRange(d,s,'cx',-.5,.5,.01,'Center X');cRange(d,s,'cy',-.5,.5,.01,'Center Y');
     cSel(d,s,'cross',CROSS,'Lines',buildUI);
@@ -1424,7 +1426,7 @@ function buildUI(){
     d=sec('w'+i,'Space '+(i+1),{dice:()=>{randWarp(i);P.warps[i].on=true},on:[w,'on'],tag:df.n});
     cSel(d,w,'type',WKEYS.map(k=>[k,WARPS[k].n]),'Warp',()=>{const n=WARPS[w.type];w.p=n.ps.map(q=>q[4]);w.op=0;buildUI()});
     cSel(d,w,'op',df.ops.map((m,j)=>[j,m]),'Variant');
-    df.ps.forEach((q,j)=>cRange(d,w.p,j,q[1],q[2],q[3],q[0]));
+    df.ps.forEach((q,j)=>cRange(d,w.p,j,q[1],q[2],q[3],q[0],null,q[4]));
     cRange(d,w,'sp',0,4,1,'Speed');
     cRange(d,w,'pu',0,1,.01,'Pulse');
   });
@@ -1981,6 +1983,94 @@ window.addEventListener('keydown',e=>{
   else if(k===']')stepPreset(1);else if(k==='[')stepPreset(-1);
   else if(k==='v'){setWall(!P.wall);changed();buildUI()}
 });
+/* used-rules:begin */
+const UC_MK={warps:w=>mkWarp(w.type,true),slots:s=>mkSlot(s.type,true)};
+const ucFlat=s=>s.type==='parallel'&&s.op===0,ucTwo=()=>P.slots[0].on&&P.slots[1].on||P.tmode==='swap',ucTxt=s=>s.type==='contour'&&s.op===2;
+const UC_SL={Amplitude:s=>!ucFlat(s),Frequency:s=>!ucFlat(s),Tiles:s=>s.op===3,Count:s=>!ucTxt(s),morph:s=>!ucFlat(s)&&!ucTxt(s),wamt:s=>s.wmode>0,cmode:()=>P.nCol>2,ink:()=>P.nCol>2,comb:ucTwo,csz:ucTwo};
+const UC_LAB={sl:UC_SL,col:{cyc:()=>P.nCol>2,acc:()=>P.tshow&&UC.mask&&P.tmode==='displace'&&P.hi>0},
+  tx:{tamt:()=>UC.mask&&!['none','swap','invert','knock','window'].includes(P.tmode),tblur:()=>UC.mask&&(P.tmode!=='none'||P.slots.some(s=>s.on&&ucTxt(s)))}};
+/* used-controls:begin — the panel shows only what works right now; a double click on any slider puts its default back.
+   Rows are hidden, never rebuilt, so a slider keeps the focus while it is dragged. Text rows are decided by comparing what the
+   text layer would draw with other values of the setting; effect rows by UC_LAB: {section:{key or label:(o,row)=>is it used, $all: for every row but $key, $:the whole section, $quiet:(row)=>does a Layout row still work with the text switched off}};
+   for Text and Accent the rule only says whether the effect uses them, the text layer is checked by itself. */
+const UC={rows:[],secs:new Map(),h:0,ck:'',ct:null};
+{const s0=sec,r0=cRange,b0=buildUI,ch0=changed;
+  sec=function(id){const d=s0.apply(this,arguments);d.dataset.sec=id;UC.secs.set(d,id);return d};
+  const rec=(d,o,k,label,a,opts)=>{const row=d.lastElementChild;if(row)UC.rows.push({row,d,o,k,label,a,opts,id:UC.secs.get(d)||''});return row};
+  cRange=function(d,o,k,mn,mx,st,label,cb,def){r0.apply(this,arguments);
+    const vals=[mn,mx,(mn+mx)/2].map(v=>st>=1?Math.round(v):v),row=rec(d,o,k,label,vals),i=row&&row.querySelector('input[type=range]');if(!i)return;
+    i.title='Double-click: default';
+    i.addEventListener('dblclick',()=>{const v=ucDefault(o,k,def);if(v==null||!isFinite(v))return;i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))})};
+  const wrap=(f,at)=>function(d,o,k){f.apply(this,arguments);rec(d,o,k,arguments[at],null,at===4?arguments[3]:null)};
+  cSel=wrap(cSel,4);cChk=wrap(cChk,3);cColor=wrap(cColor,3);if(typeof cText==='function')cText=wrap(cText,3);
+  buildUI=function(){UC.rows=[];UC.secs.clear();b0.apply(this,arguments);ucSync()};
+  changed=function(){ch0.apply(this,arguments);clearTimeout(UC.h);UC.h=setTimeout(ucSync,160)};}
+/* where a settings object sits inside P */
+function ucPath(o){const find=(x,path,n)=>{if(x===o)return path;if(!x||typeof x!=='object'||n>3)return null;for(const q in x){const r=find(x[q],[...path,q],n+1);if(r)return r}return null};return find(P,[],0)}
+/* default of a slider: given by the control itself (parameter lists, font axes), else from a fresh object of the same kind, else DEF */
+function ucDefault(o,k,def){
+  if(def!=null)return def;if(o===P)return DEF[k];
+  if(typeof AU_DEF!=='undefined'&&o===P.au)return AU_DEF[k];
+  const path=ucPath(o);if(!path)return null;
+  const mk=typeof UC_MK!=='undefined'&&UC_MK[path[0]];if(mk){const f=path.slice(2).reduce((x,q)=>x==null?x:x[q],mk(P[path[0]][path[1]]));if(f&&f[k]!=null)return f[k]}
+  const at=p=>p.reduce((x,q)=>x==null?x:x[q],DEF),f=at(path);if(f&&f[k]!=null)return f[k];
+  const g=path.length>1&&at([...path.slice(0,-1),'0']);return g&&g[k]!=null?g[k]:null}
+/* what the text layer would draw now: a log of every canvas call, plus whether any text is large enough for the mask */
+const ucx=document.createElement('canvas').getContext('2d');
+function ucText(set){
+  const keep={},s0=STEP,b0=BODY_FAM,log=[];let mask=false,big=false,small=false;for(const k in set){keep[k]=P[k];P[k]=set[k]}
+  const c=new Proxy(ucx,{get:(t,k)=>k==='measureText'?s=>t.measureText(s):typeof t[k]==='function'?(...a)=>{log.push(k,...a.map(v=>typeof v==='number'?Math.round(v*2):String(v)))}:t[k],set:(t,k,v)=>{t[k]=v;log.push(k,v);return true}});
+  try{const st=P.rmo==='step',n=st?Math.max(2,Math.round(P.rmoSpd*3)):1,phs=st?Array.from({length:n},(_,i)=>(i+.5)/n):P.rmo==='none'?[0]:[.13,.37,.71];
+    const D=applyCase(P.desc||'',P.rcase).split('\n').map(x=>x.trim()).filter(Boolean),T={title:applyCase(P.title||'',P.rcase),D,sub:D[0]||'',date:D[1]||'',place:D[2]||'',credit:D.slice(3).join('\n')};
+    phs.forEach(ph=>{const G=grid(RW,RH,ph);STEP=(P.lmode==='scatter'?0:P.stairs)*(G.cw+G.g);BODY_FAM=P.bodyF==='title'?DFAM():'"Inter"';
+      const keys=Object.keys(TEMPLATES),name=st?keys[(keys.indexOf(P.tpl)+Math.floor(ph*n))%keys.length]:P.tpl,items=tplItems(name,G,T);animItems(items,G,ph);
+      items.forEach(it=>{if(it.big)big=true;if(typeof inMask==='function'?inMask(it):it.big)mask=true;else small=true;drawItem(c,it)})});
+  }finally{for(const k in keep)P[k]=keep[k];STEP=s0;BODY_FAM=b0}
+  return {sig:log.join(),mask,big,small}}
+/* is P[k] felt by fn? (pan of a picture that already fills the sheet, and the like) */
+function ucAlt(k,fn){const o=P[k],a=JSON.stringify(fn());P[k]=o>.3?o-.37:o+.37;let b;try{b=JSON.stringify(fn())}finally{P[k]=o}return a!==b}
+/* rules every lab shares: space warps, text × effect. A lab's own UC_LAB goes first. */
+const UC_W={$w:w=>!w.p||Math.abs(w.p[0])>1e-6,'Wave freq':w=>w.op===2||w.type!=='steps',Segments:w=>w.op===0||w.type!=='kaleido'};
+const UC_TX={$m:()=>UC.mask,tmode:()=>UC.mask||P.tmode!=='none',tfill:()=>UC.mask&&P.tmode!=='none'};
+/* text rows: {key:used}, kept until a text setting, the sheet or the loaded fonts change */
+const UC_TXT=['title','desc','tpl','rfont','rax','tw','tls','tlh','bodyF','tspan','body','mid','lead','cols','rows','margin','gutter','stairs','lmode','wspread','wseed','rcase','band','splate','rmo','rmoAmt','rmoSpd','tshow','rcol','plate','acc','txt'];
+function ucTextUsed(rows){
+  const key=JSON.stringify(UC_TXT.map(k=>P[k]))+RW+'x'+RH+document.fonts.size+document.fonts.status;if(key===UC.ck)return UC.ct;
+  const b=ucText({}),u={_b:b},diff=(k,vs)=>vs.some(v=>String(v)!==String(P[k])&&ucText({[k]:v}).sig!==b.sig);
+  rows.forEach(r=>{const k=r.k;if(r.o!==P||k in u||!/^(lay|rmo)$/.test(r.id))return;
+    if(k==='tpl'||k==='rmo'||k==='grid')u[k]=true;
+    else if(k==='rcol'||k==='rblend')u[k]=b.sig!=='';
+    else if(k==='autoplate')u[k]=b.small&&!P.band;
+    else if(k==='lmode')u[k]=diff(k,['stairs','scatter'])||ucText({lmode:'stairs',stairs:2}).sig!==b.sig;
+    else if(r.a)u[k]=diff(k,r.a);
+    else if(r.opts)u[k]=diff(k,(Array.isArray(r.opts)?r.opts.map(x=>Array.isArray(x)?x[0]:x):Object.keys(r.opts)));
+    else if(typeof P[k]==='boolean')u[k]=diff(k,[!P[k]]);
+    else u[k]=true});
+  ['txt','acc'].forEach(k=>{u['_'+k]=ucText({[k]:P[k]==='#010203'?'#030201':'#010203'}).sig!==b.sig});
+  UC.ck=key;return UC.ct=u}
+function ucSync(){
+  clearTimeout(UC.h);const L=typeof UC_LAB!=='undefined'?UC_LAB:{},txt='tlh' in DEF;let u=null;
+  if(txt&&P.tshow!==false)try{u=ucTextUsed(UC.rows)}catch(e){console.error(e)}
+  UC.mask=u?u._b.mask:!txt||P.tshow!==false;
+  const fn=(g,r)=>!g?null:typeof r.k==='string'&&g[r.k]?g[r.k]:g[r.label]||null;
+  UC.rows.forEach(r=>{const g=L[r.id]||L[r.id.replace(/\d+$/,'')]||{},own=fn(g,r),warp=/^w\d$/.test(r.id),F=[];
+    if(txt&&r.o===P&&(r.k==='txt'||r.k==='acc')){let e=false;try{e=own&&own(P,r)}catch(x){e=true}r.row.hidden=!((u&&u['_'+r.k])||e);return}
+    if(own)F.push(own);else if(warp)F.push(fn(UC_W,r));else if(txt&&r.id==='tx')F.push(fn(UC_TX,r)||UC_TX.$m);
+    if(warp&&r.k!=='type'&&r.label!=='Amount')F.push(UC_W.$w);
+    if(g.$all&&r.k!==g.$key)F.push(g.$all);
+    let on=true;if(g.$quiet&&P.tshow===false)F.push(()=>g.$quiet(r));
+    if(u&&r.o===P&&r.k in u)on=u[r.k];
+    else if(u&&r.o===P.rax&&r.id==='lay')on=u._b.big||P.bodyF==='title';
+    if(on)try{if(r.own===undefined)r.own=Array.isArray(r.o)?ucPath(r.o).slice(0,-1).reduce((x,q)=>x[q],P):r.o;on=F.every(f=>!f||f(r.own,r))}catch(e){on=true}
+    r.row.hidden=!on});
+  /* the Shuffle words button goes with Spread; a sub-heading goes with its rows; a group with nothing in it goes away */
+  const ws=UC.rows.find(r=>r.k==='wspread');if(ws&&ws.row.nextElementSibling&&ws.row.nextElementSibling.querySelector('button'))ws.row.nextElementSibling.hidden=ws.row.hidden;
+  UC.secs.forEach((id,d)=>{const g=L[id]||L[id.replace(/\d+$/,'')]||{};let hide=P.tshow===false&&(txt?/^(lay|rmo|tx)$/:/^(lay|rmo|edge)$/).test(id)&&!g.$quiet;
+    if(!hide&&g.$)hide=!g.$(d);
+    let any=false,sub=null,ok=false;[...d.children].forEach(x=>{if(x.tagName==='SUMMARY')return;
+      if(x.classList.contains('subh')){if(sub)sub.hidden=!ok;sub=x;ok=false}else if(!x.hidden){any=ok=true}});if(sub)sub.hidden=!ok;
+    d.hidden=hide||(!any&&d.children.length>1&&!d.querySelector('summary .hdr'))})}
+/* used-controls:end */
 setWall(!!P.wall);buildUI();
 const preload=Object.values(READ_FONTS).flatMap(f=>[300,400,500,700,900].map(w=>`${w} 30px ${f}`));
 Promise.all(preload.map(f=>document.fonts.load(f).catch(()=>{}))).then(()=>{dirty=true});
